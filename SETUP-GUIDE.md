@@ -176,6 +176,16 @@ Columns:
 | Visible | Tick to show; untick to hide without deleting |
 | Sort Order | Lower numbers appear first |
 
+**Where each resource appears in the portal** depends on its **Category**:
+
+| Category starts with | Shown in |
+|---|---|
+| `Session 1` … `Session 7` (e.g. `Session 3 Slides`) | Inside that session's page, under "Recording, slides & materials" |
+| `Announcement` (e.g. `Announcements`) | The **Announcements** card on the Home tab. The URL and button label are optional |
+| Anything else (e.g. `Toolkits`, `Manuals`) | **More → Other course resources** |
+
+**Assignments** appear inside a session when their **Assignment ID** starts with `S1`–`S7` (e.g. `S3-WORK-TASK`) or their title contains "Session 3". All assignments also appear in the **Assignments** tab.
+
 Access is cumulative:
 
 - **Starter:** `ALL` + `STARTER`

@@ -191,19 +191,34 @@
     document.body.classList.remove('modal-open');
   };
 
+  // Resources are sorted by their Category in the Resources sheet:
+  //   "Session 3 …"   → shown inside Session 3
+  //   "Announcement…" → shown on the Home tab
+  //   anything else   → "Other course resources" on the More tab
+  const resourceSession = (resource) => sessionNumberOf(resource.category);
+  const isAnnouncement = (resource) => /^announce/i.test(String(resource.category || '').trim());
+
   const renderResources = (resources) => {
+    const list = Array.isArray(resources) ? resources : [];
+    currentResources = list;
+    renderAnnouncements(list.filter(isAnnouncement));
+    const general = list.filter((resource) => !isAnnouncement(resource) && !resourceSession(resource));
     resourcesContainer.replaceChildren();
 
-    if (!Array.isArray(resources) || resources.length === 0) {
-      const empty = createElement('div', 'portal-empty-state');
+    if (general.length === 0) {
+      const empty = createElement('div', 'portal-empty-state compact');
       empty.append(
-        createElement('h3', '', 'Your learning space is ready'),
-        createElement('p', '', 'Course resources will appear here as they are released. You will not need a new access code.')
+        createElement('h3', '', 'Nothing extra yet'),
+        createElement('p', '', 'Session recordings and slides appear inside each session. Other materials will appear here as they are released.')
       );
       resourcesContainer.appendChild(empty);
       return;
     }
+    resourcesContainer.appendChild(buildResourceGroups(general));
+  };
 
+  const buildResourceGroups = (resources) => {
+    const wrapper = document.createDocumentFragment();
     const groups = new Map();
     resources.forEach((resource) => {
       const category = resource.category || 'Course Resources';
@@ -250,8 +265,35 @@
       });
 
       section.appendChild(grid);
-      resourcesContainer.appendChild(section);
+      wrapper.appendChild(section);
     });
+    return wrapper;
+  };
+
+  const announcementsContainer = document.getElementById('portalAnnouncements');
+  const renderAnnouncements = (items) => {
+    if (!announcementsContainer) return;
+    announcementsContainer.replaceChildren();
+    if (!items.length) {
+      announcementsContainer.appendChild(createElement('p', 'portal-card-note', 'No announcements right now. Class updates are also posted in your WhatsApp group.'));
+      return;
+    }
+    const list = createElement('ul', 'announcement-list');
+    items.forEach((item) => {
+      const row = createElement('li', 'announcement-item');
+      row.append(createElement('strong', '', item.title || 'Update'));
+      if (item.description) row.append(createElement('p', '', item.description));
+      const url = validResourceUrl(item.url || '');
+      if (url) {
+        const link = createElement('a', '', item.buttonLabel || 'Open');
+        link.href = url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        row.append(link);
+      }
+      list.appendChild(row);
+    });
+    announcementsContainer.appendChild(list);
   };
 
   const latestSubmissionByAssignment = (submissions) => {
@@ -302,7 +344,10 @@
       return;
     }
 
-    assignments.forEach((assignment) => {
+    assignments.forEach((assignment) => assignmentsContainer.appendChild(buildAssignmentCard(assignment, latest)));
+  };
+
+  const buildAssignmentCard = (assignment, latest) => {
       const previous = latest.get(assignment.id);
       const card = createElement('article', 'assignment-card');
       const header = createElement('div', 'assignment-card-header');
@@ -353,8 +398,7 @@
       button.type = 'button';
       button.addEventListener('click', () => openAssignmentModal(assignment, button));
       card.appendChild(button);
-      assignmentsContainer.appendChild(card);
-    });
+      return card;
   };
 
   const renderSubmissions = (submissions) => {
@@ -395,10 +439,210 @@
 
 
 
-  const scrollToPortalSection = (id) => {
-    const element=document.getElementById(id);
-    if (element) element.scrollIntoView({behavior:'smooth',block:'start'});
+  /* ---------------- App views (Home · Sessions · Assignments · Prompts · More) ---------------- */
+
+  const VIEWS = ['home', 'sessions', 'assignments', 'prompts', 'more'];
+  // Which tab each existing section lives in, so old "scroll to" targets still work.
+  const SECTION_VIEW = {
+    portalOnboarding: 'more', portalTimetable: 'more', portalCommunity: 'more', portalResources: 'more',
+    portalGuidelines: 'more', portalAssignments: 'assignments', portalSubmissions: 'assignments',
+    promptLibrarySection: 'prompts', portalSessionList: 'sessions'
   };
+  const viewPanels = document.querySelectorAll('[data-view-panel]');
+  const viewTabs = document.querySelectorAll('.portal-tab[data-view]');
+  let currentView = 'home';
+
+  const showView = (view, options = {}) => {
+    if (!VIEWS.includes(view)) view = 'home';
+    currentView = view;
+    viewPanels.forEach((panel) => { panel.hidden = panel.dataset.viewPanel !== view; });
+    viewTabs.forEach((tab) => {
+      if (tab.dataset.view === view) tab.setAttribute('aria-current', 'page');
+      else tab.removeAttribute('aria-current');
+    });
+    if (view === 'sessions') {
+      if (options.session) openSession(options.session, { updateHash: false });
+      else closeSession({ updateHash: false });
+    }
+    if (options.updateHash !== false) {
+      const hash = options.session ? `#sessions/${options.session}` : `#${view}`;
+      if (window.location.hash !== hash) history.pushState(null, '', hash);
+    }
+    const target = options.scrollTo && document.getElementById(options.scrollTo);
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else if (!options.keepScroll) window.scrollTo({ top: Math.max(0, dashboard.offsetTop - 90), behavior: 'instant' });
+  };
+
+  const routeFromHash = () => {
+    if (dashboard.hidden) return;
+    const match = /^#(home|sessions|assignments|prompts|more)(?:\/([1-7]))?$/.exec(window.location.hash);
+    if (!match) return showView('home', { updateHash: false });
+    showView(match[1], { session: match[2] ? Number(match[2]) : 0, updateHash: false });
+  };
+
+  const scrollToPortalSection = (id) => {
+    const match = /^session-([1-7])$/.exec(id || '');
+    if (match) return showView('sessions', { session: Number(match[1]) });
+    showView(SECTION_VIEW[id] || 'home', { scrollTo: id });
+  };
+
+  viewTabs.forEach((tab) => tab.addEventListener('click', () => showView(tab.dataset.view)));
+  window.addEventListener('popstate', routeFromHash);
+
+  /* ---------------- Sessions ---------------- */
+
+  // The course outline. Starter covers 1–4; Professional and VIP cover all 7.
+  const SESSIONS = [
+    { n: 1, title: 'Your AI Toolkit', tools: 'ChatGPT & Gemini', summary: 'Get set up on the two most-used AI assistants and do your first real tasks with them.', topics: ['Free ChatGPT and Gemini accounts on phone and laptop', 'What AI is good at, what it gets wrong, and why you always check', 'First tasks: rewrite a message, summarise a document, plan your week'] },
+    { n: 2, title: 'Prompts That Work', tools: 'ChatGPT & Claude', summary: 'Get the answer you actually want, the first time or after a quick fix.', topics: ['The 4-part prompt: role, task, context, format', 'Giving examples and improving drafts step by step', 'Saving your best prompts as reusable templates'] },
+    { n: 3, title: 'AI for Everyday Work', tools: 'ChatGPT, Gemini, Claude & Grok', summary: 'Use AI on the writing and planning you already do.', topics: ['Emails, CVs, cover letters, reports and posts', 'Changing tone for a boss, client or international audience', 'Which tool for which job: your one-page cheat sheet'] },
+    { n: 4, title: 'Research You Can Trust', tools: 'Perplexity & NotebookLM', summary: 'Find information you can rely on and use AI on your own documents.', topics: ['Research with sources you can check', 'NotebookLM on your own notes and documents', 'Spotting made-up facts and what never to paste into AI'] },
+    { n: 5, title: 'Create Images & Video', tools: 'AI image tools, Canva, Veo & Kling', summary: 'Turn ideas into flyers, social graphics and short videos.', topics: ['Flyers, posts and product images', 'Short videos: script, visuals and captions', 'Copyright, real faces and labelling AI content'], advanced: true },
+    { n: 6, title: 'AI Agents & Automation', tools: 'Gems, custom GPTs, Zapier & Make', summary: 'Go from asking AI questions to having it do repeat work for you.', topics: ['Your own assistant that remembers your instructions', 'AI agents that carry out tasks, and when to trust them', 'Your first Zapier or Make automation'], advanced: true },
+    { n: 7, title: 'Capstone & Graduation', tools: 'Your project', summary: 'Show what you built and get feedback.', topics: ['Professional: present a working AI workflow', 'VIP: present an AI plan for your business', 'Instructor and peer feedback'], advanced: true }
+  ];
+
+  const sessionListContainer = document.getElementById('portalSessionList');
+  const sessionDetailContainer = document.getElementById('portalSessionDetail');
+  let currentResources = [];
+  let currentAssignments = [];
+
+  const sessionNumberOf = (value) => {
+    const match = /^\s*(?:session|class|s)\s*0?([1-7])\b/i.exec(String(value || ''));
+    return match ? Number(match[1]) : 0;
+  };
+  const assignmentSession = (assignment) =>
+    sessionNumberOf(assignment.id) || sessionNumberOf(String(assignment.id || '').replace(/^SESSION[-_]/i, 'Session ')) ||
+    Number((/session\s*0?([1-7])\b/i.exec(assignment.title || '') || [])[1] || 0);
+
+  const sessionIncluded = (n) => currentAccessLevel !== 'STARTER' || n <= 4;
+
+  const sessionState = (n) => {
+    const entry = { session: `Session ${n}`, title: '' };
+    const progress = currentProgressData || {};
+    if (progress.certificatePolicyVersion === 2 && hasSessionRecord(progress.completedSessions, entry)) return 'completed';
+    if (hasSessionRecord(progress.attendedSessions, entry)) return 'attended';
+    return 'upcoming';
+  };
+
+  const timetableFor = (n) => currentTimetable.find((entry) => sessionNumberOf(entry.session) === n);
+
+  const stateLabel = { completed: 'Completed', attended: 'Attended', upcoming: 'Upcoming', locked: 'Professional & VIP' };
+
+  const renderSessions = () => {
+    if (!sessionListContainer) return;
+    sessionListContainer.replaceChildren();
+    const nextOpen = SESSIONS.find((s) => sessionIncluded(s.n) && sessionState(s.n) === 'upcoming');
+    SESSIONS.forEach((session) => {
+      const included = sessionIncluded(session.n);
+      const state = included ? sessionState(session.n) : 'locked';
+      const button = createElement('button', `session-row session-${state}${nextOpen && nextOpen.n === session.n ? ' session-next' : ''}`);
+      button.type = 'button';
+      const number = createElement('span', 'session-row-num', String(session.n).padStart(2, '0'));
+      const body = createElement('span', 'session-row-body');
+      body.append(createElement('strong', '', session.title), createElement('small', '', session.tools));
+      const slot = timetableFor(session.n);
+      if (slot && slot.date) body.append(createElement('small', 'session-row-date', `${slot.date}${slot.classTime ? ' · ' + slot.classTime : ''}`));
+      const status = createElement('span', `session-row-status status-${state}`, nextOpen && nextOpen.n === session.n ? 'Up next' : stateLabel[state]);
+      button.append(number, body, status);
+      button.addEventListener('click', () => showView('sessions', { session: session.n }));
+      sessionListContainer.appendChild(button);
+    });
+  };
+
+  const openSession = (n, options = {}) => {
+    const session = SESSIONS.find((s) => s.n === n);
+    if (!session || !sessionDetailContainer) return;
+    sessionListContainer.hidden = true;
+    sessionDetailContainer.hidden = false;
+    sessionDetailContainer.replaceChildren();
+
+    const back = createElement('button', 'link-button session-back', '← All sessions');
+    back.type = 'button';
+    back.addEventListener('click', () => showView('sessions'));
+
+    const header = createElement('div', 'session-detail-header');
+    const included = sessionIncluded(n);
+    const state = included ? sessionState(n) : 'locked';
+    header.append(
+      createElement('span', 'section-tag', `Session ${n} · ${session.tools}`),
+      createElement('h2', '', session.title),
+      createElement('p', '', session.summary),
+      createElement('span', `session-row-status status-${state}`, stateLabel[state])
+    );
+    sessionDetailContainer.append(back, header);
+
+    if (!included) {
+      const locked = createElement('div', 'portal-empty-state');
+      locked.append(
+        createElement('h3', '', 'Included in Professional and VIP'),
+        createElement('p', '', 'Your Starter package covers sessions 1–4. Upgrade to unlock images and video, AI agents and automation, and the capstone project.')
+      );
+      const upgrade = createElement('a', 'btn btn-primary btn-sm', 'Ask About Upgrading');
+      upgrade.href = `https://wa.me/${config.supportWhatsApp || '2348139908559'}?text=${encodeURIComponent('Hello TREV AI Support. I am a Starter student and would like to upgrade to Professional.')}`;
+      upgrade.target = '_blank';
+      upgrade.rel = 'noopener noreferrer';
+      locked.appendChild(upgrade);
+      sessionDetailContainer.appendChild(locked);
+      return;
+    }
+
+    const slot = timetableFor(n);
+    const when = createElement('div', 'session-detail-when portal-card');
+    when.append(
+      createElement('span', 'portal-card-label', 'LIVE CLASS'),
+      createElement('strong', '', slot && slot.date ? `${slot.date}${slot.day ? ' (' + slot.day + ')' : ''}` : 'Date to be announced'),
+      createElement('small', '', slot ? `${slot.classTime || 'Time to be announced'} · ${slot.duration || 'Duration to be announced'}` : 'Check your WhatsApp group for the schedule')
+    );
+
+    const topics = createElement('div', 'session-detail-topics portal-card');
+    topics.appendChild(createElement('span', 'portal-card-label', 'WHAT YOU WILL LEARN'));
+    const list = createElement('ul');
+    session.topics.forEach((topic) => list.appendChild(createElement('li', '', topic)));
+    topics.appendChild(list);
+
+    const top = createElement('div', 'session-detail-grid');
+    top.append(when, topics);
+    sessionDetailContainer.appendChild(top);
+
+    sessionDetailContainer.appendChild(createElement('h3', 'session-detail-subhead', 'Recording, slides & materials'));
+    const materials = currentResources.filter((resource) => !isAnnouncement(resource) && resourceSession(resource) === n);
+    if (materials.length) sessionDetailContainer.appendChild(buildResourceGroups(materials));
+    else sessionDetailContainer.appendChild(createElement('div', 'portal-empty-state compact', 'Materials for this session will appear here after the class. You will not need a new code.'));
+
+    sessionDetailContainer.appendChild(createElement('h3', 'session-detail-subhead', 'Assignment'));
+    const work = currentAssignments.filter((assignment) => assignmentSession(assignment) === n);
+    if (work.length) {
+      const latest = latestSubmissionByAssignment(currentSubmissions);
+      const wrap = createElement('div', 'portal-assignments');
+      work.forEach((assignment) => wrap.appendChild(buildAssignmentCard(assignment, latest)));
+      sessionDetailContainer.appendChild(wrap);
+    } else {
+      sessionDetailContainer.appendChild(createElement('div', 'portal-empty-state compact', 'The assignment for this session has not been released yet.'));
+    }
+
+    const nav = createElement('div', 'session-detail-nav');
+    if (n > 1) {
+      const prev = createElement('button', 'btn btn-outline btn-sm', `← Session ${n - 1}`);
+      prev.type = 'button';
+      prev.addEventListener('click', () => showView('sessions', { session: n - 1 }));
+      nav.appendChild(prev);
+    }
+    if (n < SESSIONS.length) {
+      const next = createElement('button', 'btn btn-outline btn-sm', `Session ${n + 1} →`);
+      next.type = 'button';
+      next.addEventListener('click', () => showView('sessions', { session: n + 1 }));
+      nav.appendChild(next);
+    }
+    sessionDetailContainer.appendChild(nav);
+    if (options.updateHash) history.pushState(null, '', `#sessions/${n}`);
+  };
+
+  function closeSession() {
+    if (!sessionDetailContainer) return;
+    sessionDetailContainer.hidden = true;
+    sessionListContainer.hidden = false;
+  }
 
   const hasSessionRecord = (records, entry) => {
     const normalize = (value) => String(value || '').trim().toLowerCase();
@@ -443,11 +687,12 @@
       certificateDetail.textContent=`Attend and complete ${certificateRequiredSessions} of ${requiredSessions} classes`;
     }
 
-    let target='portalResources'; let label='Continue Learning';
-    if (currentOnboardingRatio<1) { target='portalOnboarding'; label='Continue Onboarding'; }
+    const nextSession = SESSIONS.find((s) => sessionIncluded(s.n) && sessionState(s.n) === 'upcoming');
+    let target = nextSession ? `session-${nextSession.n}` : 'portalSessionList';
+    let label = nextSession ? `Continue: Session ${nextSession.n}, ${nextSession.title}` : 'Review Your Sessions';
+    if (currentOnboardingRatio<1) { target='portalOnboarding'; label='Finish Your Setup Checklist'; }
     else if (currentSubmissions.some((item)=>String(item.status).toUpperCase()==='REVISION REQUESTED')) { target='portalSubmissions'; label='Review Instructor Feedback'; }
     else if ((progress.approvedAssignments||0)<(progress.requiredAssignments||0)) { target='portalAssignments'; label='Continue with Assignments'; }
-    else if (next) { target='portalTimetable'; label='View Next Live Class'; }
     continueLearningButton.dataset.target=target;
     continueLearningButton.firstChild.textContent=label+' ';
     document.getElementById('progressSummary').textContent=completionTracked
@@ -465,6 +710,13 @@
       createElement('h3', '', community?.groupName || 'TREV AI Community')
     );
     top.appendChild(titleWrap);
+
+    const homeJoin = document.getElementById('nextClassJoin');
+    if (homeJoin) {
+      const invite = community?.inviteUrl ? validResourceUrl(community.inviteUrl) : '';
+      homeJoin.hidden = !invite;
+      if (invite) homeJoin.href = invite;
+    }
 
     if (community?.inviteUrl && validResourceUrl(community.inviteUrl)) {
       const join = createElement('a', 'btn btn-secondary btn-sm', 'Join Community');
@@ -499,6 +751,7 @@
     onboardingContainer.replaceChildren();
     if (!Array.isArray(items) || items.length === 0) {
       onboardingContainer.appendChild(createElement('div', 'portal-empty-state compact', 'Your checklist is being prepared.'));
+      currentOnboardingRatio = 1; // nothing to finish, so don't send students here
       return;
     }
     const storageKey = `trevOnboarding:${registrationId}`;
@@ -696,6 +949,7 @@
     currentProgressData = response.progress || {};
     currentTimetable = (response.timetable || []).filter(isCurrentCohortSession);
     currentSubmissions = response.submissions || [];
+    currentAssignments = Array.isArray(response.assignments) ? response.assignments : [];
     document.getElementById('studentName').textContent = response.student.firstName || response.student.name || 'Student';
     document.getElementById('studentRegistrationId').textContent = response.student.registrationId || '—';
     document.getElementById('studentPackage').textContent = response.package.label || response.package.key || 'Enrolled Package';
@@ -707,6 +961,7 @@
     renderAssignments(response.assignments, response.submissions);
     renderSubmissions(response.submissions);
     renderGuidelines(response.communityGuidelines || []);
+    renderSessions();
     updateDashboardProgress();
     if (!allPrompts.length || !options.refresh) renderPromptLibrary(response.package.accessLevel);
     showWelcomeGuide(response.student.registrationId || 'student');
@@ -719,9 +974,16 @@
 
     loginPanel.hidden = true;
     dashboard.hidden = false;
-    if (!options.refresh) {
-      dashboard.focus();
-      window.scrollTo({ top: dashboard.offsetTop - 100, behavior: 'smooth' });
+    document.body.classList.add('portal-signed-in');
+    if (options.refresh) {
+      // Keep the student where they were, but redraw an open session with fresh data.
+      if (currentView === 'sessions' && sessionDetailContainer && !sessionDetailContainer.hidden) {
+        const open = /^#sessions\/([1-7])$/.exec(window.location.hash);
+        if (open) openSession(Number(open[1]));
+      }
+    } else {
+      dashboard.focus({ preventScroll: true });
+      routeFromHash();
     }
   };
 
@@ -791,6 +1053,8 @@
     if (!videoModal.hidden) closeVideoModal();
     dashboard.hidden = true;
     loginPanel.hidden = false;
+    document.body.classList.remove('portal-signed-in');
+    if (window.location.hash) history.replaceState(null, '', window.location.pathname + window.location.search);
     if (message) showMessage(message, 'success');
     else loginMessage.hidden = true;
     codeInput.focus();

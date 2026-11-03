@@ -101,12 +101,23 @@
           </div>
         </div>
 
-        <div id="studentDashboard" class="student-dashboard" tabindex="-1" hidden>
+        <div id="studentDashboard" class="student-dashboard portal-app" tabindex="-1" hidden>
+          <nav class="portal-tabs" aria-label="Portal sections">
+            <button type="button" class="portal-tab" data-view="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
+            <button type="button" class="portal-tab" data-view="sessions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21a2 2 0 0 1 2-2h13v2H6"/></svg><span>Sessions</span></button>
+            <button type="button" class="portal-tab" data-view="assignments"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6v3H9zM7 5H5v16h14V5h-2M8 12l3 3 5-6"/></svg><span>Assignments</span></button>
+            <button type="button" class="portal-tab" data-view="prompts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></svg><span>Prompts</span></button>
+            <button type="button" class="portal-tab" data-view="more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>More</span></button>
+          </nav>
+
+          <div class="portal-views">
+          <!-- HOME -->
+          <section class="portal-view" data-view-panel="home" aria-labelledby="portalHomeTitle">
           <div class="dashboard-topbar">
             <div>
               <span id="studentPackageBadge" class="dashboard-package-badge">STUDENT</span>
-              <h1>Welcome, <span id="studentName">Student</span>.</h1>
-              <p>Your approved learning resources are listed below.</p>
+              <h1 id="portalHomeTitle">Welcome, <span id="studentName">Student</span>.</h1>
+              <p>Here is what to do next.</p>
             </div>
             <button id="portalLogout" type="button" class="btn btn-outline btn-sm">Sign Out</button>
           </div>
@@ -134,20 +145,86 @@
             <button id="continueLearningButton" class="btn btn-primary continue-learning-button" type="button">Continue Learning <span>→</span></button>
           </section>
 
-          <div class="progress-metric-grid">
-            <article><span>SESSIONS</span><strong id="progressLessons">0 / 0</strong><small>Attended and completed</small></article>
-            <article><span>ASSIGNMENTS</span><strong id="progressAssignments">0 / 0</strong><small>Approved</small></article>
-            <article><span>NEXT LIVE CLASS</span><strong id="progressNextClass">To be announced</strong><small id="progressNextClassDate">Check timetable</small></article>
-            <article><span>CERTIFICATE</span><strong id="progressCertificate">Not yet eligible</strong><small id="progressCertificateDetail">Starter: 4 of 4 classes. Professional &amp; VIP: at least 5 of 7.</small></article>
+          <div class="portal-home-grid">
+            <article class="portal-card next-class-card">
+              <span class="portal-card-label">NEXT LIVE CLASS</span>
+              <strong id="progressNextClass">To be announced</strong>
+              <small id="progressNextClassDate">Check timetable</small>
+              <a id="nextClassJoin" class="btn btn-secondary btn-sm" href="#" target="_blank" rel="noopener noreferrer" hidden>Open WhatsApp Group</a>
+              <p class="portal-card-note">Class links are shared in your WhatsApp group before each class.</p>
+            </article>
+            <div class="progress-metric-grid">
+              <article><span>SESSIONS</span><strong id="progressLessons">0 / 0</strong><small>Attended and completed</small></article>
+              <article><span>ASSIGNMENTS</span><strong id="progressAssignments">0 / 0</strong><small>Approved</small></article>
+              <article><span>CERTIFICATE</span><strong id="progressCertificate">Not yet eligible</strong><small id="progressCertificateDetail">Starter: 4 of 4 classes. Professional &amp; VIP: at least 5 of 7.</small></article>
+            </div>
           </div>
 
+          <section class="portal-card portal-announcements" aria-labelledby="announcementsTitle">
+            <h2 id="announcementsTitle">Announcements</h2>
+            <div id="portalAnnouncements" aria-live="polite"></div>
+          </section>
+          </section>
+
+          <!-- SESSIONS -->
+          <section class="portal-view" data-view-panel="sessions" aria-labelledby="portalSessionsTitle" hidden>
+            <div class="dashboard-heading">
+              <span class="section-tag">Your Course</span>
+              <h2 id="portalSessionsTitle">Sessions</h2>
+              <p>Open a session to see what it covers, its recording and slides, and its assignment.</p>
+            </div>
+            <div id="portalSessionList" class="portal-session-list"></div>
+            <div id="portalSessionDetail" class="portal-session-detail" hidden></div>
+          </section>
+
+          <!-- ASSIGNMENTS -->
+          <section class="portal-view" data-view-panel="assignments" aria-labelledby="portalAssignmentsTitle" hidden>
+          <div class="dashboard-heading">
+            <span class="section-tag">Practical Work</span>
+            <h2 id="portalAssignmentsTitle">Your assignments</h2>
+            <p>Upload completed work directly from this portal. Files are stored privately for instructor review.</p>
+          </div>
+          <div id="portalAssignments" class="portal-assignments" aria-live="polite"></div>
+
+          <div class="dashboard-heading portal-section-heading">
+            <span class="section-tag">Submission History</span>
+            <h2>My submissions</h2>
+            <p>Track submitted work, review status, and instructor feedback.</p>
+          </div>
+          <div id="portalSubmissions" class="portal-submissions" aria-live="polite"></div>
+          </section>
+
+          <!-- PROMPTS -->
+          <section class="portal-view" data-view-panel="prompts" aria-labelledby="portalPromptsTitle" hidden>
+          <div class="dashboard-heading" id="promptLibrarySection">
+            <span class="section-tag">Package Prompt Library</span>
+            <h2 id="portalPromptsTitle">Your prompt library</h2>
+            <p>Search, filter, copy, and download the prompt collection created for your package.</p>
+          </div>
+          <div class="prompt-library-toolbar">
+            <input id="promptSearch" class="form-input" type="search" placeholder="Search prompts and use cases…" aria-label="Search prompt library">
+            <select id="promptCategory" class="form-input" aria-label="Filter prompt category"><option value="">All categories</option></select>
+            <a id="promptPdfDownload" class="btn btn-outline btn-sm" href="#" download>Download Prompt PDF</a>
+            <a id="vipTemplatesDownload" class="btn btn-secondary btn-sm" href="assets/vip-templates/trev-ai-vip-template-suite.zip" download hidden>Download VIP Templates</a>
+          </div>
+          <p id="promptResultCount" class="prompt-result-count" aria-live="polite"></p>
+          <div id="promptLibrary" class="prompt-library"></div>
+          <button id="promptLoadMore" class="btn btn-outline prompt-load-more" type="button" hidden>Load More Prompts</button>
+          </section>
+
+          <!-- MORE -->
+          <section class="portal-view" data-view-panel="more" aria-labelledby="portalMoreTitle" hidden>
+          <div class="dashboard-heading">
+            <span class="section-tag">Account &amp; Support</span>
+            <h2 id="portalMoreTitle">More</h2>
+          </div>
           <div class="dashboard-meta-grid">
             <div class="dashboard-meta-card"><span>Approved package</span><strong id="studentPackage">—</strong></div>
             <div class="dashboard-meta-card"><span>Registration ID</span><strong id="studentRegistrationId">—</strong></div>
             <div class="dashboard-meta-card"><span>Need help?</span><a href="https://wa.me/2348139908559" target="_blank" rel="noopener">WhatsApp Support →</a></div>
           </div>
 
-          <div class="dashboard-heading">
+          <div class="dashboard-heading portal-section-heading">
             <span class="section-tag">Getting Started</span>
             <h2>Community and support</h2>
             <p>Your official group, support hours, and class-link policy.</p>
@@ -176,39 +253,10 @@
 
           <div class="dashboard-heading portal-section-heading">
             <span class="section-tag">Learning Library</span>
-            <h2>Your resources</h2>
-            <p>Materials are controlled from the TREV AI resource sheet and will update automatically.</p>
+            <h2>Other course resources</h2>
+            <p>General materials that are not tied to one session. Session materials are inside each session.</p>
           </div>
           <div id="portalResources" class="portal-resources" aria-live="polite"></div>
-
-          <div class="dashboard-heading portal-section-heading" id="promptLibrarySection">
-            <span class="section-tag">Package Prompt Library</span>
-            <h2>Your prompt library</h2>
-            <p>Search, filter, copy, and download the prompt collection created for your package.</p>
-          </div>
-          <div class="prompt-library-toolbar">
-            <input id="promptSearch" class="form-input" type="search" placeholder="Search prompts and use cases…" aria-label="Search prompt library">
-            <select id="promptCategory" class="form-input" aria-label="Filter prompt category"><option value="">All categories</option></select>
-            <a id="promptPdfDownload" class="btn btn-outline btn-sm" href="#" download>Download Prompt PDF</a>
-            <a id="vipTemplatesDownload" class="btn btn-secondary btn-sm" href="assets/vip-templates/trev-ai-vip-template-suite.zip" download hidden>Download VIP Templates</a>
-          </div>
-          <p id="promptResultCount" class="prompt-result-count" aria-live="polite"></p>
-          <div id="promptLibrary" class="prompt-library"></div>
-          <button id="promptLoadMore" class="btn btn-outline prompt-load-more" type="button" hidden>Load More Prompts</button>
-
-          <div class="dashboard-heading portal-section-heading">
-            <span class="section-tag">Practical Work</span>
-            <h2>Your assignments</h2>
-            <p>Upload completed work directly from this portal. Files are stored privately for instructor review.</p>
-          </div>
-          <div id="portalAssignments" class="portal-assignments" aria-live="polite"></div>
-
-          <div class="dashboard-heading portal-section-heading">
-            <span class="section-tag">Submission History</span>
-            <h2>My submissions</h2>
-            <p>Track submitted work, review status, and instructor feedback.</p>
-          </div>
-          <div id="portalSubmissions" class="portal-submissions" aria-live="polite"></div>
 
           <div class="dashboard-heading portal-section-heading">
             <span class="section-tag">Community Standards</span>
@@ -243,6 +291,8 @@
                 <button id="deleteDataSubmit" type="submit" class="btn btn-primary btn-sm btn-danger-solid">Send Deletion Request</button>
               </div>
             </form>
+          </div>
+          </section>
           </div>
         </div>
       </div>
