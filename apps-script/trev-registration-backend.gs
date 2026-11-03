@@ -1566,8 +1566,8 @@ function addChecklistRows_(sheet) {
     ['STARTER',11,'Create a Claude account','Free or paid access is acceptable.',true,true],
     ['STARTER',12,'Create a Google Gemini account','Free or paid access is acceptable.',true,true],
     ['STARTER',13,'Create a NotebookLM account','Use the Google account you will use during class.',true,true],
-    ['PROFESSIONAL',20,'Create all required AI and productivity accounts','ChatGPT, Claude, Gemini, NotebookLM, Google AI Studio, Canva, Google Drive, Zoom or Google Meet, and Make or Zapier.',true,true],
-    ['VIP',20,'Create all required AI and productivity accounts','ChatGPT, Claude, Gemini, NotebookLM, Google AI Studio, Canva, Google Drive, Zoom or Google Meet, and Make or Zapier.',true,true]
+    ['PROFESSIONAL',20,'Create all required AI and productivity accounts','ChatGPT, Gemini, Claude, Perplexity, NotebookLM, Canva, Kling, Google Drive, Zoom or Google Meet, and Zapier or Make. Free plans are enough.',true,true],
+    ['VIP',20,'Create all required AI and productivity accounts','ChatGPT, Gemini, Claude, Perplexity, NotebookLM, Canva, Kling, Google Drive, Zoom or Google Meet, and Zapier or Make. Free plans are enough.',true,true]
   ];
   sheet.getRange(2, 1, rows.length, CHECKLIST_HEADERS.length).setValues(rows);
 }
