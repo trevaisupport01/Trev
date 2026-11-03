@@ -157,6 +157,7 @@
   };
 
   const validResourceUrl = (value) => {
+    if (!String(value || '').trim()) return ''; // blank must not resolve to this page
     try {
       const url = new URL(value, window.location.href);
       return ['https:', 'http:'].includes(url.protocol) ? url.href : '';
@@ -175,8 +176,25 @@
     window.setTimeout(() => frame.remove(), 60000);
   };
 
+  // YouTube pages refuse to load inside the portal; their embed address works.
+  const youtubeEmbedUrl = (value) => {
+    try {
+      const url = new URL(value);
+      const host = url.hostname.replace(/^www\.|^m\./, '');
+      let id = '';
+      if (host === 'youtu.be') id = url.pathname.slice(1);
+      else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+        id = url.searchParams.get('v') || (/^\/(?:embed|shorts|live)\/([^/?]+)/.exec(url.pathname) || [])[1] || '';
+      }
+      return /^[A-Za-z0-9_-]{6,20}$/.test(id) ? `https://www.youtube-nocookie.com/embed/${id}?rel=0` : '';
+    } catch (_) {
+      return '';
+    }
+  };
+
   const openVideoModal = (resource) => {
-    const url = validResourceUrl(resource.url || '');
+    const raw = validResourceUrl(resource.url || '');
+    const url = youtubeEmbedUrl(raw) || raw;
     if (!url) return;
     videoModalTitle.textContent = resource.title || 'Course Video';
     videoFrame.src = url;
@@ -199,7 +217,8 @@
   const isAnnouncement = (resource) => /^announce/i.test(String(resource.category || '').trim());
 
   const renderResources = (resources) => {
-    const list = Array.isArray(resources) ? resources : [];
+    const list = (Array.isArray(resources) ? resources : []).map((resource) =>
+      (!resource.video && youtubeEmbedUrl(resource.url || '') ? { ...resource, video: true, download: false } : resource));
     currentResources = list;
     renderAnnouncements(list.filter(isAnnouncement));
     const general = list.filter((resource) => !isAnnouncement(resource) && !resourceSession(resource));
