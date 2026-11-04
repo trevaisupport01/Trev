@@ -154,7 +154,9 @@ var CONTENT_UPDATE_HEADERS = [
   'Scheduled Date',
   'Status',
   'Recipient Count',
-  'Sent At'
+  'Sent At',
+  'Button Label',
+  'Update ID'
 ];
 
 var SUBMISSION_HEADERS = [
@@ -340,7 +342,13 @@ function onOpen() {
     .createMenu('TREV Updates')
     .addItem('Install Daily Email Trigger', 'installContentUpdateTrigger')
     .addItem('Send Due Updates Now', 'processContentUpdates')
+    .addSeparator()
+    .addItem('Send Selected Update to Me (Test)', 'sendSelectedUpdateTest')
+    .addItem('Import Waitlist Form Responses', 'importWaitlistResponses')
     .addToUi();
+
+  // Waitlist.gs adds its own menu when it is installed in this project.
+  if (typeof addWaitlistMenu_ === 'function') addWaitlistMenu_();
 }
 
 
@@ -494,6 +502,15 @@ function doPost(e) {
 function doGet(e) {
   var parameters = (e && e.parameter) || {};
   var action = clean_(parameters.action, 30).toLowerCase();
+
+  // Waitlist.gs handles unsubscribe links in older waitlist campaign emails.
+  if (action === 'unsubscribe' && typeof handleWaitlistGet_ === 'function') {
+    return handleWaitlistGet_(e);
+  }
+  // Newsletter.gs handles the unsubscribe link in every newsletter.
+  if (action === 'newsletteroff') {
+    return handleNewsletterUnsubscribe_(parameters);
+  }
 
   // Assignment uploads use an Apps Script HTML page so file Blobs can be
   // transferred securely with google.script.run while remaining embedded in
@@ -1534,13 +1551,7 @@ function formatAttendanceSheet_(sheet) {
   sheet.getRange(1,9).setNote('Instructor-reviewed class completion. Mark only after the learner has attended and completed this numbered core session. Existing attendance is preserved; completion is never inferred from a portal login or an assignment upload.');
 }
 
-function formatContentUpdatesSheet_(sheet) {
-  styleAdminHeader_(sheet, CONTENT_UPDATE_HEADERS.length, '#f2b705', '#111111');
-  sheet.setColumnWidth(1, 150); sheet.setColumnWidth(2, 260); sheet.setColumnWidth(3, 520);
-  sheet.setColumnWidth(4, 300); sheet.setColumnWidth(5, 150); sheet.setColumnWidth(6, 120);
-  sheet.getRange(2,1,Math.max(sheet.getMaxRows()-1,1),1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['PROFESSIONAL','VIP','BOTH'],true).build());
-  sheet.getRange(2,6,Math.max(sheet.getMaxRows()-1,1),1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['DRAFT','SCHEDULED','SENT','CANCELLED'],true).build());
-}
+// formatContentUpdatesSheet_ lives in Newsletter.gs.
 
 function styleAdminHeader_(sheet, length, background, color) {
   sheet.setFrozenRows(1);
@@ -1823,65 +1834,7 @@ function refreshPortalCache() {
 }
 
 
-function installContentUpdateTrigger() {
-  requireAdmin_();
-  ScriptApp.getProjectTriggers().forEach(function(trigger) {
-    if (['processContentUpdates','processContentUpdates_'].indexOf(trigger.getHandlerFunction()) !== -1) ScriptApp.deleteTrigger(trigger);
-  });
-  // Private handlers cannot be invoked through a student's google.script.run bridge.
-  ScriptApp.newTrigger('processContentUpdates_').timeBased().everyDays(1).atHour(10).create();
-  SpreadsheetApp.getUi().alert('Daily content-update trigger installed for approximately 10:00 AM WAT.');
-}
-
-function processContentUpdates() {
-  requireAdmin_();
-  return processContentUpdates_();
-}
-
-/** Installed triggers run this private handler; manual sends use the guarded wrapper. */
-function processContentUpdates_() {
-  var ss=getSpreadsheet_();
-  var sheet=ss.getSheetByName(TREV.CONTENT_UPDATES_SHEET);
-  if (!sheet || sheet.getLastRow()<2) return;
-  var updates=getDataRows_(sheet,CONTENT_UPDATE_HEADERS.length,2);
-  var now=new Date();
-  updates.forEach(function(row,index) {
-    var status=clean_(row[5],30).toUpperCase();
-    var scheduled=row[4] instanceof Date?row[4]:new Date(row[4]);
-    if (status!=='SCHEDULED'||isNaN(scheduled.getTime())||scheduled.getTime()>now.getTime()) return;
-    var recipients=getUpdateRecipients_(clean_(row[0],30).toUpperCase(),now);
-    var quota=MailApp.getRemainingDailyQuota();
-    if (recipients.length>quota) {
-      sheet.getRange(index+2,6).setNote('Not sent: '+recipients.length+' recipients exceed remaining Gmail quota of '+quota+'.');
-      return;
-    }
-    var subject=clean_(row[1],180); var content=cleanMultiline_(row[2],10000); var resource=safeUrl_(row[3]);
-    var sent=0;
-    recipients.forEach(function(student) {
-      var text='Hi '+firstName_(student.name)+',\n\n'+content+(resource?'\n\nNew resource: '+resource:'')+'\n\n— TREV AI Support';
-      var html=emailShell_(subject,'<p>Hi '+escapeHtml_(firstName_(student.name))+',</p><div style="white-space:pre-line;line-height:1.65">'+escapeHtml_(content)+'</div>'+(resource?'<p><a href="'+escapeHtml_(resource)+'" style="display:inline-block;background:#f2b705;color:#111;text-decoration:none;font-weight:800;padding:12px 20px;border-radius:999px">Open New Resource</a></p>':''));
-      if (sendMailSafely_(student.email,subject,text,html)) sent++;
-    });
-    sheet.getRange(index+2,6,1,3).setValues([['SENT',sent,new Date()]]);
-  });
-}
-
-function getUpdateRecipients_(audience,now) {
-  var rows=getDataRows_(getRegistrationsSheet_(),REG_HEADERS.length,COL.REGISTRATION_ID);
-  var seen={}; var result=[];
-  rows.forEach(function(row) {
-    if (clean_(row[COL.STATUS-1],30).toUpperCase()!=='APPROVED') return;
-    var key=clean_(row[COL.PACKAGE_KEY-1],30).toUpperCase();
-    var eligible=(audience==='BOTH'&&(key==='PROFESSIONAL'||key.indexOf('VIP_')===0))||(audience==='PROFESSIONAL'&&key==='PROFESSIONAL')||(audience==='VIP'&&key.indexOf('VIP_')===0);
-    if (!eligible) return;
-    var packageInfo=PACKAGES[key];
-    if (!packageInfo || !accessWindow_(row,packageInfo,now).valid) return;
-    var email=clean_(row[COL.EMAIL-1],120).toLowerCase();
-    if (!email||seen[email]) return;
-    seen[email]=true; result.push({email:email,name:clean_(row[COL.FULL_NAME-1],100)});
-  });
-  return result;
-}
+// installContentUpdateTrigger, processContentUpdates and getUpdateRecipients_ live in Newsletter.gs.
 
 function verifyCertificate_(rawId) {
   var certificateId = clean_(rawId, 60).toUpperCase();
