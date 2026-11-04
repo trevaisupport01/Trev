@@ -473,6 +473,7 @@
 
   const showView = (view, options = {}) => {
     if (!VIEWS.includes(view)) view = 'home';
+    if (view !== currentView && window.TrevBuddy && options.fromBuddy !== true) window.TrevBuddy.setView(view);
     currentView = view;
     viewPanels.forEach((panel) => { panel.hidden = panel.dataset.viewPanel !== view; });
     viewTabs.forEach((tab) => {
@@ -993,6 +994,16 @@
         avatar.removeAttribute('src');
       }
     }
+    // Teens: the study buddy character that lives in the corner of the dashboard.
+    if (window.TrevBuddy) {
+      window.TrevBuddy.show({
+        avatar: response.package.accessLevel === 'TEENS' ? response.student.avatar : '',
+        firstName: response.student.firstName || '',
+        assignments: Array.isArray(response.assignments) ? response.assignments : [],
+        submissions: response.submissions || [],
+        onNavigate: (view) => showView(view, { fromBuddy: true })
+      });
+    }
     document.getElementById('studentRegistrationId').textContent = response.student.registrationId || '—';
     document.getElementById('studentPackage').textContent = response.package.label || response.package.key || 'Enrolled Package';
     document.getElementById('studentPackageBadge').textContent = response.package.accessLevel || response.package.key || 'STUDENT';
@@ -1096,6 +1107,7 @@
     dashboard.hidden = true;
     loginPanel.hidden = false;
     document.body.classList.remove('portal-signed-in');
+    if (window.TrevBuddy) window.TrevBuddy.hide();
     if (window.location.hash) history.replaceState(null, '', window.location.pathname + window.location.search);
     if (message) showMessage(message, 'success');
     else loginMessage.hidden = true;

@@ -4342,3 +4342,66 @@ body.nav-open { overflow: hidden; }
   .nav-links { gap: .8rem; }
   .nav-link { font-size: .85rem; }
 }
+
+/* ---------------------------------------------------------------------------
+   Study buddy (Teens dashboard): js/portal-buddy.js
+   ------------------------------------------------------------------------- */
+.buddy { position: fixed; right: 22px; bottom: 18px; z-index: 950; display: flex; flex-direction: column; align-items: flex-end; pointer-events: none; }
+.buddy[hidden] { display: none; }
+.buddy > * { pointer-events: auto; }
+.buddy-body { position: relative; width: 186px; height: 232px; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; will-change: transform; }
+.buddy-body:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 24px; }
+.buddy-stage { position: absolute; left: 0; right: 0; bottom: 8px; height: 220px; transform-style: preserve-3d; animation: buddy-float 4.2s ease-in-out infinite; }
+.buddy-disc { position: absolute; left: 14px; right: 14px; bottom: 26px; height: 148px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, rgba(255,226,122,.95), rgba(242,183,5,.85) 55%, rgba(217,154,0,.6) 75%, rgba(217,154,0,0) 76%); transform: translateZ(-30px); }
+.buddy[data-avatar="boy"] .buddy-disc { background: radial-gradient(circle at 35% 28%, rgba(183,156,255,.95), rgba(139,92,246,.85) 55%, rgba(91,52,201,.6) 75%, rgba(91,52,201,0) 76%); }
+/* Character stands on a round platform; its straight bottom edge fades into the platform rim. */
+.buddy-clip { position: absolute; left: 0; right: 0; bottom: 18px; height: 196px; transform: translateZ(20px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent 100%); mask-image: linear-gradient(to bottom, #000 78%, transparent 100%); }
+.buddy-img { position: absolute; left: 50%; bottom: 0; width: 186px; max-width: none; transform: translateX(-50%); transform-origin: 50% 100%; animation: buddy-breathe 3.6s ease-in-out infinite; filter: drop-shadow(0 8px 12px rgba(0,0,0,.18)); }
+.buddy-stage::after { content: ''; position: absolute; left: 22px; right: 22px; bottom: 4px; height: 34px; border-radius: 50%; transform: translateZ(40px);
+  background: radial-gradient(ellipse at 50% 30%, #fff3b0, #F2B705 55%, #b98200); box-shadow: 0 6px 14px rgba(0,0,0,.25), inset 0 3px 0 rgba(255,255,255,.55); }
+.buddy[data-avatar="boy"] .buddy-stage::after { background: radial-gradient(ellipse at 50% 30%, #e4dbff, #8B5CF6 55%, #4a27a8); }.buddy-shadow { position: absolute; left: 50%; bottom: 0; width: 130px; height: 16px; margin-left: -60px; border-radius: 50%; background: rgba(0,0,0,.22); filter: blur(5px); animation: buddy-shadow 4.2s ease-in-out infinite; }
+.buddy.is-bounce .buddy-stage { animation: buddy-bounce .7s cubic-bezier(.3,1.6,.5,1), buddy-float 4.2s ease-in-out .7s infinite; }
+.buddy.is-talking .buddy-img { animation: buddy-talk .9s ease-in-out 2, buddy-breathe 3.6s ease-in-out 1.8s infinite; }
+
+.buddy-bubble { position: relative; max-width: 290px; margin: 0 6px 6px 0; padding: .9rem 2.1rem .9rem 1rem; border-radius: 18px 18px 6px 18px; background: var(--dark); color: #fff;
+  box-shadow: 0 16px 40px rgba(0,0,0,.25); font-size: .92rem; line-height: 1.45; opacity: 0; transform: translateY(10px) scale(.96); transform-origin: 100% 100%; visibility: hidden;
+  transition: opacity .25s ease, transform .25s ease, visibility 0s linear .25s; }
+.buddy-bubble.is-open { opacity: 1; transform: none; visibility: visible; transition: opacity .25s ease, transform .3s cubic-bezier(.3,1.4,.5,1), visibility 0s; }
+.buddy-bubble::after { content: ''; position: absolute; right: 34px; bottom: -8px; width: 16px; height: 16px; background: var(--dark); transform: rotate(45deg); border-radius: 3px; }
+.buddy-text { margin: 0; }
+.buddy-bubble-close { position: absolute; top: .35rem; right: .45rem; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(255,255,255,.1); color: #fff; font-size: 1rem; line-height: 1; cursor: pointer; }
+.buddy-actions:empty { display: none; }
+.buddy-action { margin-top: .6rem; padding: .4rem .8rem; border: 0; border-radius: 999px; background: var(--accent); color: #111; font: inherit; font-size: .82rem; font-weight: 800; cursor: pointer; }
+.buddy-minimize { margin: -4px 10px 0 0; padding: .15rem .6rem; border: 0; border-radius: 999px; background: rgba(10,10,10,.06); color: var(--text-muted); font: inherit; font-size: .72rem; font-weight: 700; cursor: pointer; opacity: 0; transition: opacity .2s; }
+.buddy:hover .buddy-minimize, .buddy-minimize:focus-visible { opacity: 1; }
+
+/* Minimised: a small version the student can tap to bring the buddy back. */
+.buddy.is-min .buddy-body { width: 84px; height: 104px; }
+.buddy.is-min .buddy-stage { height: 100px; bottom: 2px; }
+.buddy.is-min .buddy-disc { left: 6px; right: 6px; bottom: 12px; height: 66px; }
+.buddy.is-min .buddy-clip { bottom: 8px; height: 90px; }
+.buddy.is-min .buddy-img { width: 84px; }
+.buddy.is-min .buddy-stage::after { left: 10px; right: 10px; height: 16px; bottom: 2px; }
+.buddy.is-min .buddy-shadow { width: 58px; margin-left: -29px; height: 9px; }
+.buddy.is-min .buddy-minimize, .buddy.is-min .buddy-bubble { display: none; }
+@keyframes buddy-float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }
+@keyframes buddy-shadow { 0%, 100% { transform: scale(1); opacity: .9; } 50% { transform: scale(.82); opacity: .6; } }
+@keyframes buddy-breathe { 0%, 100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.025, 1.035); } }
+@keyframes buddy-talk { 0%, 100% { transform: translateX(-50%) rotate(0); } 25% { transform: translateX(-50%) rotate(-3deg); } 75% { transform: translateX(-50%) rotate(3deg); } }
+@keyframes buddy-bounce { 0% { translate: 0 0; } 30% { translate: 0 -26px; } 55% { translate: 0 0; } 75% { translate: 0 -8px; } 100% { translate: 0 0; } }
+
+@media (max-width: 1024px) {
+  .buddy { right: 8px; bottom: calc(78px + env(safe-area-inset-bottom)); }
+  .buddy-body { width: 132px; height: 166px; }
+  .buddy-stage { height: 158px; }
+  .buddy-disc { left: 10px; right: 10px; bottom: 18px; height: 106px; }
+  .buddy-clip { bottom: 12px; height: 142px; }
+  .buddy-img { width: 132px; }
+  .buddy-stage::after { left: 16px; right: 16px; height: 24px; bottom: 3px; }
+  .buddy-shadow { width: 92px; margin-left: -46px; }
+  .buddy-bubble { max-width: 230px; font-size: .86rem; }
+  .buddy-minimize { opacity: 1; }
+}.buddy.no-motion .buddy-stage, .buddy.no-motion .buddy-img, .buddy.no-motion .buddy-shadow { animation: none !important; }
+@media print { .buddy { display: none !important; } }
