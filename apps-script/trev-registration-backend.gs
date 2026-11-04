@@ -251,6 +251,11 @@ var PACKAGES = {
   VIP_TEAM: {
     label: 'VIP Executive — Team of up to 5', earlyPrice: '₦225,000', normalPrice: '₦250,000',
     accessLevel: 'VIP', codePrefix: 'VIP'
+  },
+  // Ages 13–16. Registration, places and parent emails live in Teens.gs.
+  TEENS: {
+    label: 'TREV AI Teens Scholarship', earlyPrice: '₦2,500', normalPrice: '₦2,500',
+    accessLevel: 'TEENS', codePrefix: 'TEN'
   }
 };
 
@@ -301,7 +306,7 @@ function addAccessMonths_(date, months) {
 function accessWindow_(row, packageInfo, now) {
   var approved = approvalDate_(row[COL.APPROVED_AT - 1], now);
   if (!approved) return { valid:false, status:'APPROVAL_REVIEW' };
-  var expires = addAccessMonths_(approved, packageInfo.accessLevel === 'STARTER' ? 3 : 24);
+  var expires = addAccessMonths_(approved, packageInfo.accessLevel === 'STARTER' || packageInfo.accessLevel === 'TEENS' ? 3 : 24);
   return now.getTime() < expires.getTime()
     ? { valid:true, expiresAt:expires.toISOString() }
     : { valid:false, status:'EXPIRED' };
@@ -529,6 +534,8 @@ function doGet(e) {
       payload = verifyWithRateLimit_(parameters.code, parameters.clientId);
     } else if (action === 'datarequest') {
       payload = submitDataRequest_(parameters.code, parameters.note);
+    } else if (action === 'teensplaces') {
+      payload = teensPlaces_();
     } else if (action === 'verifycertificate') {
       payload = verifyCertificate_(parameters.certificateId);
     } else {
@@ -548,6 +555,8 @@ function registerStudent_(parameters) {
     // Honeypot: act successful so automated spam does not learn anything.
     return { ok: true };
   }
+  // Teens Scholarship sign-ups have their own fields, deadline and 20-place limit.
+  if (clean_(parameters.packageKey, 30).toUpperCase() === 'TEENS') return registerTeen_(parameters);
 
   var fullName = clean_(parameters.fullName, 100);
   var email = clean_(parameters.email, 120).toLowerCase();
@@ -656,7 +665,8 @@ function approveSelectedRegistration() {
     ? existingCodes
     : generateUniqueAccessCodes_(packageInfo.codePrefix, packageKey === 'VIP_TEAM' ? 5 : 1);
   var codeCell = codes.join(' | ');
-  var message = buildApprovalWhatsAppMessage_(row[COL.FULL_NAME - 1], packageInfo, codes);
+  var isTeens = packageKey === 'TEENS';
+  var message = isTeens ? buildTeensWhatsAppMessage_(row, codes) : buildApprovalWhatsAppMessage_(row[COL.FULL_NAME - 1], packageInfo, codes);
   var whatsappUrl = buildWhatsAppUrl_(row[COL.WHATSAPP - 1], message);
 
   context.sheet.getRange(context.rowNumber, COL.STATUS).setValue('APPROVED').setBackground('#dcfce7').setFontWeight('bold');
@@ -667,7 +677,7 @@ function approveSelectedRegistration() {
   setShortWhatsAppLink_(context.sheet.getRange(context.rowNumber, COL.WHATSAPP_LINK), whatsappUrl);
   SpreadsheetApp.flush();
 
-  var emailed = sendApprovalEmail_(
+  var emailed = isTeens ? sendTeensApprovalEmail_(row, codes) : sendApprovalEmail_(
     row[COL.FULL_NAME - 1],
     row[COL.EMAIL - 1],
     row[COL.REGISTRATION_ID - 1],
@@ -698,7 +708,7 @@ function resendSelectedAccessEmail() {
     return;
   }
 
-  var sent = sendApprovalEmail_(
+  var sent = String(row[COL.PACKAGE_KEY - 1]).toUpperCase() === 'TEENS' ? sendTeensApprovalEmail_(row, codes) : sendApprovalEmail_(
     row[COL.FULL_NAME - 1],
     row[COL.EMAIL - 1],
     row[COL.REGISTRATION_ID - 1],
@@ -723,7 +733,7 @@ function rebuildSelectedWhatsAppLink() {
     return;
   }
 
-  var message = buildApprovalWhatsAppMessage_(row[COL.FULL_NAME - 1], packageInfo, codes);
+  var message = String(row[COL.PACKAGE_KEY - 1]).toUpperCase() === 'TEENS' ? buildTeensWhatsAppMessage_(row, codes) : buildApprovalWhatsAppMessage_(row[COL.FULL_NAME - 1], packageInfo, codes);
   var whatsappUrl = buildWhatsAppUrl_(row[COL.WHATSAPP - 1], message);
   setShortWhatsAppLink_(context.sheet.getRange(context.rowNumber, COL.WHATSAPP_LINK), whatsappUrl);
   ui.alert('Column P now displays “Send code on WhatsApp” instead of the long URL.');
@@ -747,7 +757,7 @@ function suspendSelectedAccess() {
 
 function verifyAccessCode_(rawCode) {
   var code = clean_(rawCode, 40).toUpperCase().replace(/\s+/g, '');
-  if (!/^TREV-(STA|PRO|VIP)-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) {
+  if (!/^TREV-(STA|PRO|VIP|TEN)-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) {
     return { valid: false, status: 'INVALID' };
   }
 
@@ -1116,7 +1126,7 @@ function publishCourseMaterial(formObject) {
   var sheet = getSpreadsheet_().getSheetByName(TREV.RESOURCES_SHEET);
   if (!sheet) throw new Error('Resources sheet is missing. Run setupTrevSystem.');
   var current = rowNumber >= 2 ? sheet.getRange(rowNumber,1,1,RESOURCE_HEADERS.length).getValues()[0] : null;
-  if (['ALL','STARTER','PROFESSIONAL','VIP'].indexOf(level) === -1) throw new Error('Choose a valid access level.');
+  if (['ALL','STARTER','PROFESSIONAL','VIP','TEENS'].indexOf(level) === -1) throw new Error('Choose a valid access level.');
   if (!category || !title) throw new Error('Category and title are required.');
   if (['PDF','SLIDES','TEMPLATE','WORKBOOK','VIDEO','LINK'].indexOf(materialType) === -1) throw new Error('Choose a valid material type.');
 
@@ -1220,7 +1230,7 @@ function materialManagerHtml_(initial) {
   return '<!doctype html><html><head><base target="_top"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
     'body{font-family:Arial,sans-serif;margin:0;padding:18px;color:#171717}h2{margin:0 0 5px}p{color:#666;font-size:13px;line-height:1.5}form{display:grid;gap:12px;margin-top:18px}label{font-size:12px;font-weight:700}input,select,textarea{width:100%;box-sizing:border-box;margin-top:5px;padding:10px;border:1px solid #ccc;border-radius:7px;font:inherit}textarea{resize:vertical}small{color:#777;font-size:11px}button{border:0;border-radius:999px;background:#111;color:#fff;padding:12px;font-weight:800;cursor:pointer}button:disabled{opacity:.6}.check{display:flex;align-items:center;gap:8px}.check input{width:auto;margin:0}#status{font-size:12px;padding:10px;border-radius:7px}#status:empty{display:none}.ok{background:#dcfce7;color:#166534}.error{background:#fee2e2;color:#991b1b}</style></head><body>' +
     '<h2>Upload Course Material</h2><p>Publish PDFs, slides, templates, workbooks, Drive videos, or external resources without redeploying the website.</p>' +
-    '<form onsubmit="send(event,this)"><input type="hidden" name="rowNumber"><label>Package<select name="accessLevel" required><option value="ALL">All students</option><option value="STARTER">Starter only</option><option value="PROFESSIONAL">Professional only</option><option value="VIP">VIP only</option></select></label>' +
+    '<form onsubmit="send(event,this)"><input type="hidden" name="rowNumber"><label>Package<select name="accessLevel" required><option value="ALL">All students</option><option value="STARTER">Starter only</option><option value="PROFESSIONAL">Professional only</option><option value="VIP">VIP only</option><option value="TEENS">Teens only</option></select></label>' +
     '<label>Category<input name="category" placeholder="Session Slides" required></label><label>Title<input name="title" required></label><label>Description<textarea name="description" rows="3"></textarea></label>' +
     '<label>Material type<select name="materialType" id="type" onchange="toggle()"><option value="PDF">PDF / Document</option><option value="SLIDES">PowerPoint / Slides</option><option value="TEMPLATE">Template</option><option value="WORKBOOK">Workbook</option><option value="VIDEO">Google Drive Video</option><option value="LINK">External Link</option></select></label>' +
     '<label id="fileRow">Upload file<input type="file" name="materialFile" accept=".pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.zip"><small>Maximum 20MB. Upload larger files directly to Drive.</small></label>' +
@@ -1442,7 +1452,7 @@ function formatResourcesSheet_(sheet) {
   sheet.getRange(2, 9, Math.max(sheet.getMaxRows() - 1, 1), 1).setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build());
   sheet.getRange(2, 1, Math.max(sheet.getMaxRows() - 1, 1), 1).setDataValidation(
     SpreadsheetApp.newDataValidation()
-      .requireValueInList(['ALL', 'STARTER', 'PROFESSIONAL', 'VIP'], true)
+      .requireValueInList(['ALL', 'STARTER', 'PROFESSIONAL', 'VIP', 'TEENS'], true)
       .setAllowInvalid(false)
       .build()
   );
@@ -1466,7 +1476,7 @@ function formatAssignmentsSheet_(sheet) {
   sheet.getRange(2, 10, Math.max(sheet.getMaxRows() - 1, 1), 1).setDataValidation(SpreadsheetApp.newDataValidation().requireCheckbox().build());
   sheet.getRange(2, 2, Math.max(sheet.getMaxRows() - 1, 1), 1).setDataValidation(
     SpreadsheetApp.newDataValidation()
-      .requireValueInList(['ALL', 'STARTER', 'PROFESSIONAL', 'VIP'], true)
+      .requireValueInList(['ALL', 'STARTER', 'PROFESSIONAL', 'VIP', 'TEENS'], true)
       .setAllowInvalid(false)
       .build()
   );
@@ -1717,7 +1727,7 @@ function getAttendanceCompletionColumn_(sheet) {
 }
 
 function getCommunityInfo_(accessLevel) {
-  var prefix = accessLevel === 'STARTER' ? 'STARTER' : accessLevel === 'PROFESSIONAL' ? 'PROFESSIONAL' : 'VIP';
+  var prefix = accessLevel === 'STARTER' ? 'STARTER' : accessLevel === 'PROFESSIONAL' ? 'PROFESSIONAL' : accessLevel === 'TEENS' ? 'TEENS' : 'VIP';
   return {
     groupName: settingValue_(prefix + '_GROUP_NAME', ''),
     inviteUrl: safeUrl_(settingValue_(prefix + '_GROUP_LINK', '')),
@@ -1730,8 +1740,9 @@ function getCommunityInfo_(accessLevel) {
 
 
 function getStudentProgress_(registrationId, accessLevel) {
-  var requiredSessions = accessLevel === 'STARTER' ? 4 : 7;
-  var certificateRequiredSessions = accessLevel === 'STARTER' ? 4 : 5;
+  var requiredSessions = accessLevel === 'STARTER' || accessLevel === 'TEENS' ? 4 : 7;
+  // Teens: attend 3 of 4 classes (plus the final project, checked by the instructor).
+  var certificateRequiredSessions = accessLevel === 'STARTER' ? 4 : accessLevel === 'TEENS' ? 3 : 5;
   var attendanceSheet = getSpreadsheet_().getSheetByName(TREV.ATTENDANCE_SHEET);
   var attendedLabels = [];
   var completedLabels = [];
@@ -1807,7 +1818,13 @@ function getStaticPortalData_(accessLevel) {
     onboarding: getChecklistForLevel_(accessLevel),
     communityGuidelines: getCommunityGuidelines_(),
     community: getCommunityInfo_(accessLevel),
-    cohort: {
+    cohort: accessLevel === 'TEENS' ? {
+      startDate: '14 November 2026',
+      enrollmentEnds: '11 November 2026',
+      classTime: 'Saturdays and Sundays, 4:00 – 5:30 PM (WAT), on Google Meet',
+      duration: '4 classes over two weekends: 14, 15, 21 and 22 November',
+      certificateRelease: 'After the final class on 22 November'
+    } : {
       startDate: cohortSettingValue_('COHORT_START_DATE', '9 November 2026'),
       enrollmentEnds: '6 November 2026',
       classTime: cohortSettingValue_('CLASS_TIME', 'To be announced'),
@@ -1823,7 +1840,8 @@ function clearPortalCache_() {
   CacheService.getScriptCache().removeAll([
     'portal-static-v4-STARTER',
     'portal-static-v4-PROFESSIONAL',
-    'portal-static-v4-VIP'
+    'portal-static-v4-VIP',
+    'portal-static-v4-TEENS'
   ]);
 }
 
@@ -1838,7 +1856,7 @@ function refreshPortalCache() {
 
 function verifyCertificate_(rawId) {
   var certificateId = clean_(rawId, 60).toUpperCase();
-  if (!/^TREV-(STA|PRO|VIP)-2026-[0-9]{4,}$/.test(certificateId)) return { valid:false, status:'INVALID' };
+  if (!/^TREV-(STA|PRO|VIP|TEN)-2026-[0-9]{4,}$/.test(certificateId)) return { valid:false, status:'INVALID' };
   var sheet = getSpreadsheet_().getSheetByName(TREV.CERTIFICATES_SHEET);
   if (!sheet || sheet.getLastRow() < 2) return { valid:false, status:'NOT FOUND' };
   var rowNumber = findExactRow_(sheet,1,certificateId);
@@ -1932,7 +1950,7 @@ function requestCodeResend_(rawEmail) {
  * ------------------------------------------------------------------------- */
 function submitDataRequest_(rawCode, rawNote) {
   var code = clean_(rawCode, 40).toUpperCase().replace(/\s+/g, '');
-  if (!/^TREV-(STA|PRO|VIP)-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) return { ok: false, status: 'INVALID' };
+  if (!/^TREV-(STA|PRO|VIP|TEN)-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) return { ok: false, status: 'INVALID' };
   if (isRateLimited_('datarequest:' + code, RATE_LIMITS.DATA_REQUEST_PER_CODE)) return { ok: false, status: 'RATE_LIMITED' };
 
   var registrations = getRegistrationsSheet_();

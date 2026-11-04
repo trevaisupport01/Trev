@@ -19,7 +19,7 @@ var NEWSLETTER = {
   WEB_APP_URL: 'https://script.google.com/macros/s/AKfycbz_oyQWP8kZ4lWjChn0V2GDC2DzILmyMhA9scAjlp_W_2Yyb_08icF0UDPgPskfLq85zg/exec',
   SITE_URL: 'https://trevv-nu.vercel.app',
   QUOTA_RESERVE: 15,
-  AUDIENCES: ['EVERYONE', 'ALL_STUDENTS', 'WAITLIST', 'STARTER', 'PROFESSIONAL', 'VIP', 'BOTH'],
+  AUDIENCES: ['EVERYONE', 'ALL_STUDENTS', 'WAITLIST', 'STARTER', 'PROFESSIONAL', 'VIP', 'BOTH', 'TEENS'],
   STATUSES: ['DRAFT', 'SCHEDULED', 'SENDING', 'SENT', 'CANCELLED']
 };
 
@@ -163,13 +163,17 @@ function getUpdateRecipients_(audience, now) {
       var packageInfo = PACKAGES[key];
       if (!packageInfo) return;
       var level = packageInfo.accessLevel;
-      var eligible = audience === 'EVERYONE' || audience === 'ALL_STUDENTS' || audience === level ||
-        (audience === 'BOTH' && (level === 'PROFESSIONAL' || level === 'VIP'));
+      // Teens Scholarship families only receive emails sent to the TEENS audience,
+      // addressed to the parent, never general newsletters.
+      var eligible = level === 'TEENS' ? audience === 'TEENS' :
+        (audience === 'EVERYONE' || audience === 'ALL_STUDENTS' || audience === level ||
+        (audience === 'BOTH' && (level === 'PROFESSIONAL' || level === 'VIP')));
       if (!eligible || !accessWindow_(row, packageInfo, now).valid) return;
       var email = clean_(row[COL.EMAIL - 1], 120).toLowerCase();
       if (!isNewsletterEmail_(email) || seen[email]) return;
       seen[email] = true;
-      result.push({ email: email, name: clean_(row[COL.FULL_NAME - 1], 100), type: 'STUDENT' });
+      var name = level === 'TEENS' && typeof teensParentName_ === 'function' ? teensParentName_(row) : clean_(row[COL.FULL_NAME - 1], 100);
+      result.push({ email: email, name: name, type: level === 'TEENS' ? 'PARENT' : 'STUDENT' });
     });
   }
 
@@ -196,14 +200,16 @@ function sendNewsletterEmail_(person, row, subjectPrefix) {
   var link = safeUrl_(row[3]);
   var label = clean_(row[8], 40);
   if (!link) {
-    link = person.type === 'STUDENT' ? TREV.PORTAL_URL : NEWSLETTER.SITE_URL + '/course.html';
-    label = label || (person.type === 'STUDENT' ? 'Open your portal' : 'See the course');
+    link = person.type === 'WAITLIST' ? NEWSLETTER.SITE_URL + '/course.html' : TREV.PORTAL_URL;
+    label = label || (person.type === 'WAITLIST' ? 'See the course' : person.type === 'PARENT' ? 'Open the student portal' : 'Open your portal');
   }
   label = label || 'Read more';
   var first = firstName_(person.name);
   if (first === 'Student' && person.type === 'WAITLIST') first = 'there';
   var unsubscribeUrl = newsletterUnsubscribeUrl_(person.email);
-  var why = person.type === 'STUDENT' ? 'You are receiving this because you are a TREV AI Academy student.' : 'You are receiving this because you joined the TREV AI Academy waitlist.';
+  var why = person.type === 'STUDENT' ? 'You are receiving this because you are a TREV AI Academy student.' :
+    person.type === 'PARENT' ? 'You are receiving this because your child is in the TREV AI Teens Scholarship.' :
+    'You are receiving this because you joined the TREV AI Academy waitlist.';
 
   var text = 'Hi ' + first + ',\n\n' + content + '\n\n' + label + ': ' + link +
     '\n\n— Olutimehin Daniel, TREV AI Academy\n\n' + why + '\nUnsubscribe from these emails: ' + unsubscribeUrl;
@@ -287,7 +293,7 @@ function formatContentUpdatesSheet_(sheet) {
   var rows = Math.max(sheet.getMaxRows() - 1, 1);
   sheet.getRange(2, 1, rows, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(NEWSLETTER.AUDIENCES, true).build());
   sheet.getRange(2, 6, rows, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(NEWSLETTER.STATUSES, true).build());
-  sheet.getRange(1, 1).setNote('EVERYONE = students and waitlist. ALL_STUDENTS = every package. WAITLIST = waitlist only. STARTER, PROFESSIONAL, VIP = one package. BOTH = Professional and VIP.');
+  sheet.getRange(1, 1).setNote('EVERYONE = adult students and waitlist. ALL_STUDENTS = every adult package. WAITLIST = waitlist only. STARTER, PROFESSIONAL, VIP = one package. BOTH = Professional and VIP. TEENS = parents of Teens Scholarship children (they never get the other audiences).');
   sheet.getRange(1, 6).setNote('DRAFT = not sent. SCHEDULED = sent at about 10 AM once the date has passed. SENDING = part sent, rest goes out next run. SENT = done.');
   sheet.getRange(1, 9).setNote('Optional. Text for the yellow button. Leave Resource Link blank to send students to the portal and waitlist people to the course page.');
   sheet.getRange(1, 10).setNote('Filled in automatically. Used to avoid sending the same email twice.');
