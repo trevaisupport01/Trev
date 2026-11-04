@@ -4409,18 +4409,23 @@ body.nav-open { overflow: hidden; }
 /* Moving study buddy: Flow video clips drawn on a canvas with the green removed. */
 /* The video is taller than the photo, so the fade moves onto the canvas itself (a mask on the
    box around it would hide the head) and the body grows to make room above the platform. */
-.buddy-canvas { position: absolute; left: 50%; bottom: 0; width: 180px; height: auto; transform: translateX(-50%); display: none; filter: drop-shadow(0 8px 12px rgba(0,0,0,.18));
-  -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent 100%); mask-image: linear-gradient(to bottom, #000 82%, transparent 100%); }
+.buddy:not(.has-motion):not(.has-3d):not(.is-still) .buddy-img { visibility: hidden; } /* no cartoon flash while the realistic clip loads */
+.buddy-canvas { position: absolute; left: 50%; bottom: 0; width: 176px; height: auto; transform: translateX(-50%); display: none; filter: drop-shadow(0 8px 12px rgba(0,0,0,.18));
+  /* Fade the bottom into the platform and soften the left/right edges where the shoulders are cut. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 82%, transparent 100%), linear-gradient(to right, transparent 0, #000 12%, #000 88%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, #000 82%, transparent 100%), linear-gradient(to right, transparent 0, #000 12%, #000 88%, transparent 100%);
+  mask-composite: intersect; }
 .buddy.has-motion .buddy-canvas { display: block; }
 .buddy.has-motion .buddy-img { display: none; }
 .buddy.has-motion .buddy-clip { -webkit-mask-image: none; mask-image: none; }
-.buddy.has-motion .buddy-body { height: 276px; }
+.buddy.has-motion .buddy-body { height: calc(176px * var(--buddy-ratio, 1.6) + 26px); }
 .buddy-video-source { position: fixed; left: -9999px; top: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
 .buddy.is-min .buddy-canvas { width: 80px; }
-.buddy.has-motion.is-min .buddy-body { height: 122px; }
+.buddy.has-motion.is-min .buddy-body { height: calc(80px * var(--buddy-ratio, 1.6) + 10px); }
 @media (max-width: 1024px) {
-  .buddy-canvas { width: 130px; }
-  .buddy.has-motion .buddy-body { height: 200px; }
+  .buddy-canvas { width: 128px; }
+  .buddy.has-motion .buddy-body { height: calc(128px * var(--buddy-ratio, 1.6) + 20px); }
 }
 
 /* Real 3D study buddy (js/buddy-3d.js): the canvas draws the character and its platform. */

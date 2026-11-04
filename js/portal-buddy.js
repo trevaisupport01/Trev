@@ -16,10 +16,12 @@
     girl: { name: 'Amara', img: 'assets/images/teens-char-girl.png', clips: { idle: 'assets/buddy/girl-idle.mp4', wave: 'assets/buddy/girl-wave.mp4' } },
     boy: { name: 'Tobi', img: 'assets/images/teens-char-boy.png', clips: { idle: 'assets/buddy/boy-idle.mp4', wave: 'assets/buddy/boy-wave.mp4' } }
   };
-  // Clips are 720x1280 green-screen videos made in Google Flow. We draw the
+  // Clips are realistic 720x1280 green-screen videos made in Google Flow. We draw the
   // part with the character onto a canvas and remove the green as we go.
-  const CROP_TOP = 0.24;         // skip the empty green above the head (heads start about 26% down)
-  const CANVAS_W = 240, CANVAS_H = Math.round(240 / (720 / (1280 * (1 - CROP_TOP))));
+  // top: empty green above the head to skip; side: thin border to trim on each side.
+  const CROP = { girl: { top: 0.13, side: 0.015 }, boy: { top: 0.2, side: 0.015 } };
+  const CANVAS_W = 300;
+  const canvasHeight = (avatar) => Math.round(CANVAS_W * (1280 * (1 - CROP[avatar].top)) / (720 * (1 - 2 * CROP[avatar].side)));
   // Teens Scholarship classes (WAT). Each runs 90 minutes.
   const CLASSES = [
     { n: 1, title: 'Meet AI Safely', at: '2026-11-14T16:00:00+01:00', day: 'Saturday 14 Nov' },
@@ -79,7 +81,7 @@
     img.decoding = 'async';
     const canvas = el('canvas', 'buddy-canvas');
     canvas.width = CANVAS_W;
-    canvas.height = CANVAS_H;
+    canvas.height = canvasHeight('girl');
     canvas.setAttribute('aria-hidden', 'true');
     clip.append(img, canvas);
     stage.append(disc, clip);
@@ -126,12 +128,13 @@
     try { const c = document.createElement('canvas'); return !!(c.getContext('webgl') || c.getContext('experimental-webgl')); } catch (_) { return false; }
   };
 
-  // Try 3D first; if the browser can't do it, fall back to the video clips.
+  // Backup when the realistic clips can't play: the 3D character, then the still picture.
+  const useStill = () => { if (root) root.classList.add('is-still'); };
   const setup3D = (avatar) => {
-    if (reduceMotion) return;
+    if (reduceMotion) { useStill(); return; }
     if (three.avatar === avatar && three.buddy) return;
     teardown3D();
-    if (!webglOk()) { setupMotion(avatar); return; }
+    if (!webglOk()) { useStill(); return; }
     three.avatar = avatar;
     three.loading = (window.THREE ? Promise.resolve() : loadScript(THREE_SRC))
       .then(() => (window.TrevBuddy3D ? null : loadScript(BUDDY3D_SRC)))
@@ -147,7 +150,7 @@
         fit();
         if (window.ResizeObserver) { three.observer = new ResizeObserver(fit); three.observer.observe(canvas); }
       })
-      .catch(() => { teardown3D(); setupMotion(avatar); });
+      .catch(() => { teardown3D(); useStill(); });
   };
 
   const teardown3D = () => {
@@ -181,24 +184,42 @@
   };
 
   const setupMotion = (avatar) => {
-    if (reduceMotion || motion.avatar === avatar) return;
+    if (motion.avatar === avatar) return;
     teardownMotion();
     motion.avatar = avatar;
     const clips = BUDDIES[avatar].clips;
-    motion.ctx = root.querySelector('.buddy-canvas').getContext('2d', { willReadFrequently: true });
-    motion.idle = makeVideo(clips.idle, true);
+    const canvas = root.querySelector('.buddy-canvas');
+    canvas.height = canvasHeight(avatar);
+    root.style.setProperty('--buddy-ratio', String(canvas.height / CANVAS_W));
+    motion.ctx = canvas.getContext('2d', { willReadFrequently: true });
+    motion.idle = makeVideo(clips.idle, !reduceMotion);
+    const fail = () => { if (motion.avatar !== avatar) return; teardownMotion(); setup3D(avatar); };
+    motion.idle.addEventListener('error', fail, { once: true });
+    if (reduceMotion) {
+      // Motion turned off: show one still frame of the realistic clip.
+      motion.idle.addEventListener('loadeddata', () => {
+        motion.ready = true; motion.active = motion.idle;
+        drawFrame();
+        root.classList.add('has-motion');
+      }, { once: true });
+      return;
+    }
     motion.wave = makeVideo(clips.wave, false);
     motion.idle.addEventListener('playing', () => { motion.ready = true; root.classList.add('has-motion'); }, { once: true });
-    motion.idle.addEventListener('error', teardownMotion, { once: true }); // missing clip: keep the still picture
     motion.wave.addEventListener('ended', () => { motion.active = motion.idle; });
     motion.active = motion.idle;
-    motion.idle.play().catch(() => {});
+    // If autoplay is blocked, start on the first tap or scroll instead.
+    motion.idle.play().catch(() => {
+      const kick = () => { if (motion.idle) motion.idle.play().catch(fail); window.removeEventListener('pointerdown', kick); window.removeEventListener('scroll', kick); };
+      window.addEventListener('pointerdown', kick, { once: true });
+      window.addEventListener('scroll', kick, { once: true, passive: true });
+    });
   };
 
   const teardownMotion = () => {
     ['idle', 'wave'].forEach((k) => { if (motion[k]) { motion[k].pause(); motion[k].remove(); motion[k] = null; } });
     motion.ready = false; motion.active = null; motion.avatar = '';
-    if (root) root.classList.remove('has-motion');
+    if (root) root.classList.remove('has-motion', 'is-still');
   };
 
   const playMove = (name) => {
@@ -213,9 +234,12 @@
   const drawFrame = () => {
     const v = motion.active;
     if (!motion.ready || !v || v.readyState < 2 || !v.videoWidth) return;
-    const sy = v.videoHeight * CROP_TOP;
-    motion.ctx.drawImage(v, 0, sy, v.videoWidth, v.videoHeight - sy, 0, 0, CANVAS_W, CANVAS_H);
-    const frame = motion.ctx.getImageData(0, 0, CANVAS_W, CANVAS_H);
+    const crop = CROP[motion.avatar] || CROP.girl;
+    const cw = CANVAS_W, ch = motion.ctx.canvas.height;
+    const sy = v.videoHeight * crop.top, sx = v.videoWidth * crop.side;
+    motion.ctx.clearRect(0, 0, cw, ch);
+    motion.ctx.drawImage(v, sx, sy, v.videoWidth - 2 * sx, v.videoHeight - sy, 0, 0, cw, ch);
+    const frame = motion.ctx.getImageData(0, 0, cw, ch);
     const d = frame.data;
     for (let i = 0; i < d.length; i += 4) {
       const r = d[i], g = d[i + 1], b = d[i + 2], m = r > b ? r : b, spill = g - m;
@@ -352,7 +376,7 @@
     root.hidden = false;
     root.classList.toggle('no-motion', reduceMotion);
     setMinimized(store.get('trevBuddyMin') === '1', true);
-    setup3D(avatar);
+    setupMotion(avatar);
     queue = buildQueue();
     if (!root.classList.contains('is-min')) window.setTimeout(() => { move('wave'); say(queue.shift(), { stay: 10000 }); }, 1600);
     scheduleCycle();
