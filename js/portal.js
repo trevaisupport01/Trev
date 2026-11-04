@@ -730,7 +730,39 @@
       : `Attend and complete ${certificateRequiredSessions} of ${requiredSessions} classes. Your instructor will confirm your completion record.`;
   };
 
+  // Teens families have no WhatsApp group: class links and reminders go to the parent's email.
+  const renderTeensUpdates = () => {
+    communityContainer.replaceChildren();
+    const homeJoin = document.getElementById('nextClassJoin');
+    if (homeJoin) homeJoin.hidden = true;
+    const card = createElement('article', 'community-card');
+    const top = createElement('div', 'community-card-top');
+    const titleWrap = createElement('div');
+    titleWrap.append(createElement('span', 'community-label', 'CLASS UPDATES BY EMAIL'), createElement('h3', '', 'We email your parent before every class'));
+    top.appendChild(titleWrap);
+    card.appendChild(top);
+    const facts = createElement('div', 'community-facts');
+    [
+      ['Classes', 'Sat 14, Sun 15, Sat 21 & Sun 22 November'],
+      ['Class time', '4:00 – 5:30 PM (WAT), on Google Meet'],
+      ['Class links', 'Emailed to your parent before each class'],
+      ['Reminders', 'Sent to your parent by email'],
+      ['Questions', 'Ask in class, or ask your parent to email ' + (config.supportEmail || 'trevaisupport01@gmail.com')]
+    ].forEach(([label, value]) => {
+      const item = createElement('div');
+      item.append(createElement('span', '', label), createElement('strong', '', value));
+      facts.appendChild(item);
+    });
+    card.appendChild(facts);
+    communityContainer.appendChild(card);
+    const officeHours = document.getElementById('instructorOfficeHours');
+    if (officeHours) officeHours.textContent = 'Questions: your parent can email us any time.';
+    const step = document.querySelector('[data-welcome-target="portalCommunity"]');
+    if (step) step.innerHTML = '<strong>1. Check your parent’s email</strong><span>We email class links and reminders to your parent before every class.</span>';
+  };
+
   const renderCommunity = (community, cohort) => {
+    if (currentAccessLevel === 'TEENS') { renderTeensUpdates(); return; }
     communityContainer.replaceChildren();
     const card = createElement('article', 'community-card');
     const top = createElement('div', 'community-card-top');

@@ -4405,3 +4405,11 @@ body.nav-open { overflow: hidden; }
   .buddy-minimize { opacity: 1; }
 }.buddy.no-motion .buddy-stage, .buddy.no-motion .buddy-img, .buddy.no-motion .buddy-shadow { animation: none !important; }
 @media print { .buddy { display: none !important; } }
+
+/* Moving study buddy: Flow video clips drawn on a canvas with the green removed. */
+.buddy-canvas { position: absolute; left: 50%; bottom: 0; width: 200px; height: auto; transform: translateX(-50%); display: none; filter: drop-shadow(0 8px 12px rgba(0,0,0,.18)); }
+.buddy.has-motion .buddy-canvas { display: block; }
+.buddy.has-motion .buddy-img { display: none; }
+.buddy-video-source { position: fixed; left: -9999px; top: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
+.buddy.is-min .buddy-canvas { width: 90px; }
+@media (max-width: 1024px) { .buddy-canvas { width: 142px; } }

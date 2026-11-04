@@ -204,14 +204,13 @@ function sendTeensApprovalEmail_(row, codes) {
   var parent = teensParentName_(row);
   var child = clean_(row[COL.FULL_NAME - 1], 100);
   var email = clean_(row[COL.EMAIL - 1], 120);
-  var community = getCommunityInfo_('TEENS');
   var subject = 'Teens Scholarship confirmed: ' + firstName_(child) + '\'s access code';
   var steps = [
     'Create or check your child\'s Google account (needed for Gemini). For ages 13–16 a parent should help set it up.',
     'Log in to the student portal with the code below to see the classes, materials and tasks.',
-    'We will send the Google Meet link for every class to this email and WhatsApp before ' + TEENS_PROGRAM.START_LABEL + '.'
+    'We will email the Google Meet link and a reminder to this address before every class, starting ' + TEENS_PROGRAM.START_LABEL + '.'
   ];
-  if (community.inviteUrl) steps.push('Join the parents\' WhatsApp group: ' + community.inviteUrl);
+  // Teens families are not added to WhatsApp groups; all class updates go by email.
   var text = 'Hello ' + firstName_(parent) + ',\n\nYour payment is confirmed and ' + child + ' has a place in the TREV AI Teens Scholarship.\n\n' +
     'Access code: ' + codes[0] + '\nStudent portal: ' + TREV.PORTAL_URL + '\n\nClasses: ' + TEENS_PROGRAM.DATES_LABEL + '\nTime: ' + TEENS_PROGRAM.TIME_LABEL + '\n\n' +
     'Before the first class:\n' + steps.map(function(step, index) { return (index + 1) + '. ' + step; }).join('\n') +
@@ -233,9 +232,7 @@ function sendTeensApprovalEmail_(row, codes) {
 function buildTeensWhatsAppMessage_(row, codes) {
   var parent = teensParentName_(row);
   var child = clean_(row[COL.FULL_NAME - 1], 100);
-  var community = getCommunityInfo_('TEENS');
   return 'Hello ' + firstName_(parent) + ', your payment is confirmed and ' + child + ' has a place in the TREV AI Teens Scholarship.\n\n' +
     'Access code: *' + codes[0] + '*\nStudent portal: ' + TREV.PORTAL_URL + '\n\nClasses: ' + TEENS_PROGRAM.DATES_LABEL + '\n' + TEENS_PROGRAM.TIME_LABEL +
-    (community.inviteUrl ? '\n\nParents\' WhatsApp group: ' + community.inviteUrl : '') +
-    '\n\nWe will send the Google Meet link before the first class.\n\n— TREV AI Academy';
+    '\n\nWe will email you the Google Meet link and a reminder before every class.\n\n— TREV AI Academy';
 }

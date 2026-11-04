@@ -13,9 +13,13 @@
   'use strict';
 
   const BUDDIES = {
-    girl: { name: 'Amara', img: 'assets/images/teens-char-girl.png' },
-    boy: { name: 'Tobi', img: 'assets/images/teens-char-boy.png' }
+    girl: { name: 'Amara', img: 'assets/images/teens-char-girl.png', clips: { idle: 'assets/buddy/girl-idle.mp4', wave: 'assets/buddy/girl-wave.mp4' } },
+    boy: { name: 'Tobi', img: 'assets/images/teens-char-boy.png', clips: { idle: 'assets/buddy/boy-idle.mp4', wave: 'assets/buddy/boy-wave.mp4' } }
   };
+  // Clips are 720x1280 green-screen videos made in Google Flow. We draw the
+  // part with the character onto a canvas and remove the green as we go.
+  const CROP_TOP = 0.2;          // skip the empty green above the head
+  const CANVAS_W = 240, CANVAS_H = Math.round(240 / (720 / (1280 * (1 - CROP_TOP))));
   // Teens Scholarship classes (WAT). Each runs 90 minutes.
   const CLASSES = [
     { n: 1, title: 'Meet AI Safely', at: '2026-11-14T16:00:00+01:00', day: 'Saturday 14 Nov' },
@@ -73,7 +77,11 @@
     const img = el('img', 'buddy-img');
     img.alt = '';
     img.decoding = 'async';
-    clip.appendChild(img);
+    const canvas = el('canvas', 'buddy-canvas');
+    canvas.width = CANVAS_W;
+    canvas.height = CANVAS_H;
+    canvas.setAttribute('aria-hidden', 'true');
+    clip.append(img, canvas);
     stage.append(disc, clip);
     bodyButton.append(el('span', 'buddy-shadow'), stage);
     bodyButton.addEventListener('click', onTap);
@@ -101,8 +109,68 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleCycle(); });
   };
 
+  /* ---- Moving character (video clips with the green removed) ---- */
+  const motion = { idle: null, wave: null, active: null, ready: false, ctx: null, avatar: '' };
+
+  const makeVideo = (src, loop) => {
+    const v = document.createElement('video');
+    v.muted = true; v.defaultMuted = true; v.playsInline = true; v.loop = loop; v.preload = 'auto';
+    v.setAttribute('playsinline', ''); v.setAttribute('muted', '');
+    v.className = 'buddy-video-source';
+    v.src = src;
+    root.appendChild(v); // kept in the page (hidden) so mobile browsers keep playing it
+    return v;
+  };
+
+  const setupMotion = (avatar) => {
+    if (reduceMotion || motion.avatar === avatar) return;
+    teardownMotion();
+    motion.avatar = avatar;
+    const clips = BUDDIES[avatar].clips;
+    motion.ctx = root.querySelector('.buddy-canvas').getContext('2d', { willReadFrequently: true });
+    motion.idle = makeVideo(clips.idle, true);
+    motion.wave = makeVideo(clips.wave, false);
+    motion.idle.addEventListener('playing', () => { motion.ready = true; root.classList.add('has-motion'); }, { once: true });
+    motion.idle.addEventListener('error', teardownMotion, { once: true }); // missing clip: keep the still picture
+    motion.wave.addEventListener('ended', () => { motion.active = motion.idle; });
+    motion.active = motion.idle;
+    motion.idle.play().catch(() => {});
+  };
+
+  const teardownMotion = () => {
+    ['idle', 'wave'].forEach((k) => { if (motion[k]) { motion[k].pause(); motion[k].remove(); motion[k] = null; } });
+    motion.ready = false; motion.active = null; motion.avatar = '';
+    if (root) root.classList.remove('has-motion');
+  };
+
+  const playMove = (name) => {
+    const v = motion[name];
+    if (!motion.ready || !v || motion.active === v) return;
+    try { v.currentTime = 0; } catch (_) { /* not loaded yet */ }
+    v.play().then(() => { motion.active = v; }).catch(() => {});
+  };
+
+  // Copy the current video frame, then make green pixels transparent and
+  // remove the green tint from soft edges (hair, fingers).
+  const drawFrame = () => {
+    const v = motion.active;
+    if (!motion.ready || !v || v.readyState < 2 || !v.videoWidth) return;
+    const sy = v.videoHeight * CROP_TOP;
+    motion.ctx.drawImage(v, 0, sy, v.videoWidth, v.videoHeight - sy, 0, 0, CANVAS_W, CANVAS_H);
+    const frame = motion.ctx.getImageData(0, 0, CANVAS_W, CANVAS_H);
+    const d = frame.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], g = d[i + 1], b = d[i + 2], m = r > b ? r : b, spill = g - m;
+      if (spill > 50) { d[i + 3] = 0; }
+      else if (spill > 16) { d[i + 3] = Math.round(255 * (50 - spill) / 34); d[i + 1] = m; }
+      else if (spill > 0) { d[i + 1] = m + (spill >> 1); }
+    }
+    motion.ctx.putImageData(frame, 0, 0);
+  };
+
   // Smoothly ease the 3D tilt and the scroll "follow" back to rest.
   const animate = () => {
+    if (motion.ready && !root.hidden && !document.hidden) drawFrame();
     tiltX += (targetX - tiltX) * 0.08;
     tiltY += (targetY - tiltY) * 0.08;
     lift *= 0.88;
@@ -186,6 +254,7 @@
     root.classList.remove('is-bounce');
     void root.offsetWidth;
     root.classList.add('is-bounce');
+    playMove('wave');
     next();
     scheduleCycle();
   };
@@ -216,8 +285,9 @@
     root.hidden = false;
     root.classList.toggle('no-motion', reduceMotion);
     setMinimized(store.get('trevBuddyMin') === '1', true);
+    setupMotion(avatar);
     queue = buildQueue();
-    if (!root.classList.contains('is-min')) window.setTimeout(() => say(queue.shift(), { stay: 10000 }), 1200);
+    if (!root.classList.contains('is-min')) window.setTimeout(() => { playMove('wave'); say(queue.shift(), { stay: 10000 }); }, 1600);
     scheduleCycle();
     if (!frame && !reduceMotion) frame = window.requestAnimationFrame(animate);
   };
@@ -232,6 +302,7 @@
     window.clearTimeout(hideTimer);
     window.clearInterval(cycleTimer);
     if (frame) { window.cancelAnimationFrame(frame); frame = null; }
+    teardownMotion();
     if (root) { root.hidden = true; closeBubble(); }
   };
 
