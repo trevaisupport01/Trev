@@ -4241,3 +4241,15 @@ body.nav-open { overflow: hidden; }
   border-radius: var(--radius-full); background: var(--dark); color: var(--white); font-size: .88rem; text-decoration: none; line-height: 1.35; }
 .teens-announce strong { color: var(--accent); }
 .teens-announce:hover { background: #222; }
+.teens-avatar-label { display: block; font-weight: 600; margin-bottom: .5rem; }
+.teens-avatar-choice { display: flex; gap: .9rem; flex-wrap: wrap; }
+.teens-avatar-option { display: flex; flex-direction: column; align-items: center; gap: .4rem; padding: .75rem 1rem .6rem; cursor: pointer;
+  border: 2px solid var(--border); border-radius: var(--radius-md); background: var(--background); min-width: 120px; transition: border-color .15s, box-shadow .15s; }
+.teens-avatar-option input { position: absolute; opacity: 0; pointer-events: none; }
+.teens-avatar-option img { width: 88px; height: 88px; border-radius: 50%; }
+.teens-avatar-option span { font-weight: 700; }
+.teens-avatar-option:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(242,183,5,.3); }
+.teens-avatar-option:has(input:focus-visible) { outline: 2px solid var(--dark); outline-offset: 2px; }
+/* Portal avatar (Teens students) */
+.portal-avatar { width: 64px; height: 64px; border-radius: 50%; flex: 0 0 auto; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.portal-hello { display: flex; align-items: center; gap: 1rem; }

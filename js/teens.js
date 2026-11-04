@@ -110,6 +110,7 @@
       return '';
     },
     schoolClass: (v) => (v ? '' : 'Choose your child\'s school class.'),
+    childAvatar: () => (form.querySelector('input[name="childAvatar"]:checked') ? '' : 'Choose Girl or Boy for your child\'s portal avatar.'),
     paymentReference: (v) => (text(v, 120).length >= 3 ? '' : 'Enter the transfer reference or the name on the sending account.'),
     aiConsent: (_, el) => (el.checked ? '' : 'Tick this box to give permission for your child to take part.'),
     consent: (_, el) => (el.checked ? '' : 'Tick this box to confirm your details and accept the policies.')
@@ -144,6 +145,11 @@
     el.addEventListener(el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input', () => {
       if (el.getAttribute('aria-invalid') === 'true') check(name);
     });
+  });
+
+  // Either avatar button clears the "choose an avatar" error.
+  form.querySelectorAll('input[name="childAvatar"]').forEach((radio) => {
+    radio.addEventListener('change', () => check('childAvatar'));
   });
 
   const showMessage = (msg, type = 'error') => {
@@ -191,6 +197,7 @@
       childName: text(document.getElementById('childName').value, 100),
       childDob: document.getElementById('childDob').value,
       schoolClass: document.getElementById('schoolClass').value,
+      childAvatar: (form.querySelector('input[name="childAvatar"]:checked') || {}).value || '',
       country: 'Nigeria',
       packageKey: teens.key,
       paymentReference: text(document.getElementById('paymentReference').value, 120),
