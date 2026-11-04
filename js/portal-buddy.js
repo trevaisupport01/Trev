@@ -18,7 +18,7 @@
   };
   // Clips are 720x1280 green-screen videos made in Google Flow. We draw the
   // part with the character onto a canvas and remove the green as we go.
-  const CROP_TOP = 0.2;          // skip the empty green above the head
+  const CROP_TOP = 0.24;         // skip the empty green above the head (heads start about 26% down)
   const CANVAS_W = 240, CANVAS_H = Math.round(240 / (720 / (1280 * (1 - CROP_TOP))));
   // Teens Scholarship classes (WAT). Each runs 90 minutes.
   const CLASSES = [
