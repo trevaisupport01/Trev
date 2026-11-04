@@ -4422,3 +4422,10 @@ body.nav-open { overflow: hidden; }
   .buddy-canvas { width: 130px; }
   .buddy.has-motion .buddy-body { height: 200px; }
 }
+
+/* Real 3D study buddy (js/buddy-3d.js): the canvas draws the character and its platform. */
+.buddy-3d { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.buddy.has-3d .buddy-stage, .buddy.has-3d .buddy-shadow { display: none; }
+.buddy.has-3d .buddy-body { width: 200px; height: 280px; }
+.buddy.has-3d.is-min .buddy-body { width: 84px; height: 118px; }
+@media (max-width: 1024px) { .buddy.has-3d .buddy-body { width: 140px; height: 196px; } }

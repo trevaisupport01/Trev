@@ -1,5 +1,5 @@
 /*
- * TREV AI study buddy: a 3D-feeling character that lives in the corner of the
+ * TREV AI study buddy: a real 3D character (js/buddy-3d.js) that lives in the corner of the
  * Teens dashboard. It floats, follows the page as the student scrolls, turns
  * toward the mouse or finger, and talks in a speech bubble about the next
  * class, tasks to upload and AI tips. Tap it for the next message.
@@ -109,6 +109,64 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleCycle(); });
   };
 
+  /* ---- Real 3D character (three.js + js/buddy-3d.js) ---- */
+  const THREE_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+  const BUDDY3D_SRC = 'js/buddy-3d.js';
+  const three = { buddy: null, avatar: '', canvas: null, observer: null, last: 0, loading: null };
+
+  const loadScript = (src) => new Promise((resolve, reject) => {
+    if (document.querySelector(`script[data-src="${src}"]`)) { resolve(); return; }
+    const s = document.createElement('script');
+    s.src = src; s.async = true; s.dataset.src = src;
+    s.onload = resolve; s.onerror = reject;
+    document.head.appendChild(s);
+  });
+
+  const webglOk = () => {
+    try { const c = document.createElement('canvas'); return !!(c.getContext('webgl') || c.getContext('experimental-webgl')); } catch (_) { return false; }
+  };
+
+  // Try 3D first; if the browser can't do it, fall back to the video clips.
+  const setup3D = (avatar) => {
+    if (reduceMotion) return;
+    if (three.avatar === avatar && three.buddy) return;
+    teardown3D();
+    if (!webglOk()) { setupMotion(avatar); return; }
+    three.avatar = avatar;
+    three.loading = (window.THREE ? Promise.resolve() : loadScript(THREE_SRC))
+      .then(() => (window.TrevBuddy3D ? null : loadScript(BUDDY3D_SRC)))
+      .then(() => {
+        if (three.avatar !== avatar || !root || root.hidden) return;
+        const canvas = el('canvas', 'buddy-3d');
+        canvas.setAttribute('aria-hidden', 'true');
+        bodyButton.appendChild(canvas);
+        three.canvas = canvas;
+        three.buddy = window.TrevBuddy3D.create(canvas, avatar);
+        const fit = () => three.buddy && three.buddy.resize(canvas.clientWidth, canvas.clientHeight);
+        root.classList.add('has-3d');
+        fit();
+        if (window.ResizeObserver) { three.observer = new ResizeObserver(fit); three.observer.observe(canvas); }
+      })
+      .catch(() => { teardown3D(); setupMotion(avatar); });
+  };
+
+  const teardown3D = () => {
+    if (three.observer) three.observer.disconnect();
+    if (three.buddy) three.buddy.dispose();
+    if (three.canvas) three.canvas.remove();
+    three.buddy = null; three.canvas = null; three.observer = null; three.avatar = '';
+    if (root) root.classList.remove('has-3d');
+  };
+
+  const move = (name) => {
+    if (three.buddy) {
+      if (name === 'wave') three.buddy.wave();
+      if (name === 'hop') three.buddy.hop();
+      return;
+    }
+    if (name === 'wave') playMove('wave');
+  };
+
   /* ---- Moving character (video clips with the green removed) ---- */
   const motion = { idle: null, wave: null, active: null, ready: false, ctx: null, avatar: '' };
 
@@ -169,11 +227,18 @@
   };
 
   // Smoothly ease the 3D tilt and the scroll "follow" back to rest.
-  const animate = () => {
+  const animate = (now) => {
     if (motion.ready && !root.hidden && !document.hidden) drawFrame();
     tiltX += (targetX - tiltX) * 0.08;
     tiltY += (targetY - tiltY) * 0.08;
     lift *= 0.88;
+    if (three.buddy && !root.hidden && !document.hidden) {
+      const dt = three.last ? (now - three.last) / 1000 : 0.016;
+      three.last = now;
+      three.buddy.update(dt, targetY / 28, targetX / 14);
+    } else {
+      three.last = 0;
+    }
     if (stage) stage.style.transform = `perspective(700px) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg)`;
     if (bodyButton) bodyButton.style.transform = `translateY(${(-lift).toFixed(1)}px)`;
     frame = window.requestAnimationFrame(animate);
@@ -235,6 +300,7 @@
       bubbleActions.appendChild(go);
     }
     bubble.classList.add('is-open');
+    if (three.buddy) three.buddy.talk(item.text.length * 0.055);
     root.classList.remove('is-talking');
     void root.offsetWidth; // restart the talk animation
     root.classList.add('is-talking');
@@ -254,7 +320,8 @@
     root.classList.remove('is-bounce');
     void root.offsetWidth;
     root.classList.add('is-bounce');
-    playMove('wave');
+    if (three.buddy) { three.buddy.hop(); window.setTimeout(() => move('wave'), 900); }
+    else move('wave');
     next();
     scheduleCycle();
   };
@@ -285,9 +352,9 @@
     root.hidden = false;
     root.classList.toggle('no-motion', reduceMotion);
     setMinimized(store.get('trevBuddyMin') === '1', true);
-    setupMotion(avatar);
+    setup3D(avatar);
     queue = buildQueue();
-    if (!root.classList.contains('is-min')) window.setTimeout(() => { playMove('wave'); say(queue.shift(), { stay: 10000 }); }, 1600);
+    if (!root.classList.contains('is-min')) window.setTimeout(() => { move('wave'); say(queue.shift(), { stay: 10000 }); }, 1600);
     scheduleCycle();
     if (!frame && !reduceMotion) frame = window.requestAnimationFrame(animate);
   };
@@ -303,6 +370,7 @@
     window.clearInterval(cycleTimer);
     if (frame) { window.cancelAnimationFrame(frame); frame = null; }
     teardownMotion();
+    teardown3D();
     if (root) { root.hidden = true; closeBubble(); }
   };
 
