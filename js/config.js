@@ -5,15 +5,15 @@ window.TREV_CONFIG = Object.freeze({
   supportWhatsApp: '2348139908559',
   portalUrl: 'https://trevv-nu.vercel.app/portal.html',
   cohort: Object.freeze({
-    startsAt: '2026-11-09T00:00:00+01:00',
-    closesAt: '2026-11-06T23:59:59.999+01:00',
+    startsAt: '2027-01-11T00:00:00+01:00',
+    closesAt: '2027-01-08T23:59:59.999+01:00',
     timetableConfirmed: false,
     verificationMinutes: 10
   }),
   pricing: Object.freeze({
     earlyBirdEnabled: false,
     earlyBirdEnds: '2026-07-28T23:59:59+01:00',
-    cohortStarts: '2026-11-09T00:00:00+01:00'
+    cohortStarts: '2027-01-11T00:00:00+01:00'
   }),
   bank: Object.freeze({
     name: 'OPAY',

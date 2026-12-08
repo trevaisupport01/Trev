@@ -3779,7 +3779,7 @@ body.nav-open { overflow: hidden; }
 .hero-grid { display: grid; grid-template-columns: minmax(0,1.02fr) minmax(380px,.98fr); gap: 3.5rem; align-items: center; }
 .hero-copy { min-width: 0; text-align: left; }
 .hero-copy .badge { margin-bottom: 1.4rem; }
-.hero-copy .hero-title { font-size: clamp(3.4rem,6vw,5.6rem); line-height: 1.02; }
+.hero-copy .hero-title { font-size: clamp(2.8rem,4.4vw,4.2rem); line-height: 1.05; }
 .hero-copy .hero-subheadline { max-width: 680px; margin: 1.5rem 0 2rem; font-size: clamp(1.08rem,1.7vw,1.3rem); line-height: 1.7; }
 .hero-copy .hero-actions { justify-content: flex-start; }
 .hero-primary-cta { min-height: 58px; padding-inline: 2.25rem; font-size: 1rem; box-shadow: 0 10px 28px rgba(10,10,10,.14); }
@@ -4434,3 +4434,8 @@ body.nav-open { overflow: hidden; }
 .buddy.has-3d .buddy-body { width: 200px; height: 280px; }
 .buddy.has-3d.is-min .buddy-body { width: 84px; height: 118px; }
 @media (max-width: 1024px) { .buddy.has-3d .buddy-body { width: 140px; height: 196px; } }
+
+/* Homepage: how-it-works steps sit in an even 2x2 grid */
+.how-it-works-grid .home-roadmap-step:last-child { grid-column: auto; }
+.problem-section .pillar-card p { font-size: 1rem; line-height: 1.6; }
+@media (min-width: 769px) and (max-width: 1024px) { #problem .grid-3 > :last-child, #solution .grid-3 > :last-child { grid-column: 1 / -1; } }

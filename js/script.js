@@ -311,8 +311,8 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('countdownExpired').hidden = open;
     document.getElementById('countdownTitle').textContent = open ? 'Enrollment Closes In' : 'Enrollment Is Closed';
     document.getElementById('countdownDescription').textContent = open
-      ? 'Register by 6 November 2026. Classes start 9 November 2026.'
-      : 'The November cohort starts 9 November 2026. Contact us for future enrollment updates.';
+      ? 'Register by 8 January 2027. Classes start 11 January 2027.'
+      : 'The January cohort starts 11 January 2027. Contact us for future enrollment updates.';
   };
   if (countdownGrid) { processTimer(); window.setInterval(processTimer, 1000); }
 
