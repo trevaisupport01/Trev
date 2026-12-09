@@ -1,0 +1,4 @@
+# Private analysis notes: never publish
+founder/
+.env*
+.vercel
