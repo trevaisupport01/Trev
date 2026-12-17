@@ -2665,41 +2665,69 @@ textarea:focus-visible {
   }
 }
 
-/* Logo bars grow, the gold dot pops, and the wordmark follows. */
+/* Prompt logo: the tile pops in, the > is typed, the yellow cursor blinks. */
+.logo-chevron { stroke: var(--white); }
+.logo-cursor { fill: var(--accent); }
+.footer-brand .logo-chevron { stroke: var(--dark); }
+
+.logo-word {
+  display: inline-flex;
+  align-items: baseline;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  text-transform: lowercase;
+  color: var(--dark);
+}
+
+.footer-brand .logo-word { color: var(--white); }
+
+.logo-caret {
+  display: inline-block;
+  width: 0.42em;
+  height: 0.13em;
+  margin-left: 0.08em;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
 .logo-mark rect,
-.logo-mark circle {
+.logo-mark path {
   transform-box: fill-box;
 }
 
-.logo-mark rect {
-  transform-origin: center bottom;
-  animation: logoBarGrow 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
-}
-
-.logo-mark rect:nth-of-type(1) { animation-delay: 0.05s; }
-.logo-mark rect:nth-of-type(2) { animation-delay: 0.15s; }
-.logo-mark rect:nth-of-type(3) { animation-delay: 0.25s; }
-
-.logo-mark circle {
+.logo-tile {
   transform-origin: center;
-  animation: logoDotPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.4s backwards;
+  animation: logoTilePop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
 }
 
-.logo .logo-accent,
-.logo .logo-text {
-  display: inline-block;
-  animation: logoWordFade 0.5s ease-out 0.5s backwards;
+.logo-chevron {
+  stroke-dasharray: 40;
+  animation: logoChevronType 0.35s ease-out 0.25s backwards;
 }
 
-@keyframes logoBarGrow {
-  from { transform: scaleY(0); }
-  to { transform: scaleY(1); }
+.logo-cursor,
+.logo-caret {
+  animation: logoCursorBlink 1.05s steps(1, end) 0.55s 3 backwards;
 }
 
-@keyframes logoDotPop {
-  0% { transform: scale(0); opacity: 0; }
-  60% { transform: scale(1.3); opacity: 1; }
+.logo .logo-word {
+  animation: logoWordFade 0.5s ease-out 0.35s backwards;
+}
+
+@keyframes logoTilePop {
+  0% { transform: scale(0.4); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
   100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes logoChevronType {
+  from { stroke-dashoffset: 40; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes logoCursorBlink {
+  0% { opacity: 1; }
+  50% { opacity: 0; }
 }
 
 @keyframes logoWordFade {
@@ -2713,9 +2741,9 @@ textarea:focus-visible {
   .hero-scatter,
   .hero-scatter .ambient-dot,
   .logo-mark rect,
-  .logo-mark circle,
-  .logo .logo-accent,
-  .logo .logo-text {
+  .logo-mark path,
+  .logo-caret,
+  .logo .logo-word {
     animation: none !important;
     transform: none !important;
   }
@@ -3075,24 +3103,24 @@ body.modal-open {
 
 /* Footer logo waits until it enters the viewport so its intro is visible. */
 .footer-logo .logo-mark rect,
-.footer-logo .logo-mark circle,
-.footer-logo .logo-accent,
-.footer-logo .logo-text {
+.footer-logo .logo-mark path,
+.footer-logo .logo-caret,
+.footer-logo .logo-word {
   animation-play-state: paused;
 }
 
 .footer-logo.logo-visible .logo-mark rect,
-.footer-logo.logo-visible .logo-mark circle,
-.footer-logo.logo-visible .logo-accent,
-.footer-logo.logo-visible .logo-text {
+.footer-logo.logo-visible .logo-mark path,
+.footer-logo.logo-visible .logo-caret,
+.footer-logo.logo-visible .logo-word {
   animation-play-state: running;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .footer-logo .logo-mark rect,
-  .footer-logo .logo-mark circle,
-  .footer-logo .logo-accent,
-  .footer-logo .logo-text {
+  .footer-logo .logo-mark path,
+  .footer-logo .logo-caret,
+  .footer-logo .logo-word {
     animation-play-state: running;
   }
 }
