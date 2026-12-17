@@ -494,6 +494,7 @@ function doPost(e) {
     var action = clean_(parameters.action, 30).toLowerCase();
     if (action === 'register') return jsonOutput_(registerStudent_(parameters));
     if (action === 'resendcode') return jsonOutput_(requestCodeResend_(parameters.email));
+    if (action === 'teenswaitlist' && typeof teensWaitlist_ === 'function') return jsonOutput_(teensWaitlist_(parameters));
     if (action === 'logerror') return jsonOutput_(logClientError_(parameters));
     return jsonOutput_({ ok: false, error: 'Unsupported action.' });
   } catch (error) {

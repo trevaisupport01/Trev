@@ -229,6 +229,72 @@ function sendTeensApprovalEmail_(row, codes) {
   return sendMailSafely_(email, subject, text, html);
 }
 
+/**
+ * doPost(action=teenswaitlist): a parent asks to hear about the next Teens
+ * cohort. No payment. Saved in the "Teens Waitlist" tab (one row per email);
+ * the parent gets a short confirmation and the admin a notice.
+ */
+var TEENS_WAITLIST_SHEET = 'Teens Waitlist';
+var TEENS_WAITLIST_HEADERS = ['Joined', 'Parent Name', 'Email', 'WhatsApp', 'Child Age', 'Status', 'Notes'];
+
+function getTeensWaitlistSheet_() {
+  var ss = getSpreadsheet_();
+  var sheet = ss.getSheetByName(TEENS_WAITLIST_SHEET);
+  if (!sheet) {
+    sheet = ss.insertSheet(TEENS_WAITLIST_SHEET);
+    sheet.getRange(1, 1, 1, TEENS_WAITLIST_HEADERS.length).setValues([TEENS_WAITLIST_HEADERS])
+      .setFontWeight('bold').setBackground('#111111').setFontColor('#ffffff');
+    sheet.setFrozenRows(1);
+    sheet.getRange(1, 6).setNote('ACTIVE = email them when the next Teens cohort opens. Change to REMOVED to stop.');
+  }
+  return sheet;
+}
+
+function teensWaitlist_(parameters) {
+  if (clean_(parameters.website, 200)) return { ok: true }; // honeypot
+  var parentName = clean_(parameters.parentName, 100);
+  var email = clean_(parameters.email, 120).toLowerCase();
+  var whatsapp = clean_(parameters.whatsapp, 24);
+  var childAge = clean_(parameters.childAge, 10);
+  if (parentName.length < 2) throw new Error('A parent or guardian name is required.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('A valid email is required.');
+  if (isRateLimited_('teenswaitlist:' + email, RATE_LIMITS.REGISTER_PER_EMAIL)) return { ok: true, duplicate: true };
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) throw new Error('Service is busy.');
+  var isNew = true;
+  try {
+    var sheet = getTeensWaitlistSheet_();
+    if (sheet.getLastRow() > 1) {
+      var found = sheet.getRange(2, 3, sheet.getLastRow() - 1, 1).createTextFinder(email).matchEntireCell(true).matchCase(false).findNext();
+      if (found) {
+        isNew = false;
+        sheet.getRange(found.getRow(), 4, 1, 3).setValues([[safeCell_(whatsapp), safeCell_(childAge), 'ACTIVE']]);
+      }
+    }
+    if (isNew) {
+      sheet.appendRow([new Date(), safeCell_(parentName), safeCell_(email), safeCell_(whatsapp), safeCell_(childAge), 'ACTIVE', '']);
+    }
+  } finally {
+    lock.releaseLock();
+  }
+
+  if (isNew) {
+    var line = 'Thank you for joining the waitlist for the next TREV AI Teens classes (ages 13 to 16). ' +
+      'We will email you the dates, price and registration link before anyone else. You do not need to pay anything now.';
+    sendMailSafely_(email, 'You are on the TREV AI Teens waitlist',
+      'Hello ' + firstName_(parentName) + ',\n\n' + line + '\n\nTREV AI Academy\n' + TREV.ADMIN_EMAIL,
+      emailShell_('You are on the Teens waitlist',
+        '<p>Hello ' + escapeHtml_(firstName_(parentName)) + ',</p><p>' + escapeHtml_(line) + '</p>'));
+    sendMailSafely_(TREV.ADMIN_EMAIL, 'New Teens waitlist sign-up: ' + parentName,
+      'Parent: ' + parentName + '\nEmail: ' + email + '\nWhatsApp: ' + (whatsapp || '-') + '\nChild age: ' + (childAge || '-'),
+      emailShell_('New Teens waitlist sign-up', detailBox_([
+        ['Parent', parentName], ['Email', email], ['WhatsApp', whatsapp || '-'], ['Child age', childAge || '-']
+      ])));
+  }
+  return { ok: true };
+}
+
 function buildTeensWhatsAppMessage_(row, codes) {
   var parent = teensParentName_(row);
   var child = clean_(row[COL.FULL_NAME - 1], 100);
